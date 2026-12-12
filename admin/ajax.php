@@ -57,7 +57,11 @@ if( ($error = ValidLogin()) === TRUE )
 {
     $function = Request('r', '');
     
-    if( ValidFunction($function) )
+    if( !CsrfValid($function) )
+    {
+        echo $json->encode(array('status' => JSON_FAILURE, 'message' => 'This request did not come from your control panel; reload the page and try again'));
+    }
+    else if( ValidFunction($function) )
     {
         call_user_func($function);
     }

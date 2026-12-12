@@ -311,7 +311,7 @@ function binb2hex(binarray)
               echo OptionTags($email_types, $C['email_type']);
               ?>
             </select>
-            <input type="text" name="mailer" id="mailer" size="40" value="<?PHP echo $C['mailer']; ?>" />
+            <input type="text" name="mailer" id="mailer" size="40" value="<?PHP echo htmlspecialchars((string)$C['mailer'], ENT_QUOTES); ?>" />
         </div>
 
         <div class="fieldgroup">

@@ -24,7 +24,7 @@ function executeQuery()
   <div id="centered-content" class="max-width">
     <div class="heading">
       <div class="heading-icon">
-        <a href="index.php?r=tlxDatabaseOptimize" class="window {title: 'Database Repair and Optimize', height: 300}">
+        <a href="index.php?r=tlxDatabaseOptimize&amp;csrf_token=<?php echo urlencode(CsrfToken()); ?>" class="window {title: 'Database Repair and Optimize', height: 300}">
         <img src="images/repair.png" border="0" alt="Repair and Optimize" title="Repair and Optimize"></a>
         &nbsp;
         <a href="docs/database-tools.html#backup" target="_blank"><img src="images/help.png" border="0" alt="Help" title="Help"></a>

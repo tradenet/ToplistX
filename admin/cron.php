@@ -158,7 +158,7 @@ function CommandLineBackup($filename)
     
     StoreValue('last_backup', MYSQL_NOW);
     
-    @chmod($filename, 0666);
+    @chmod($filename, 0644);
 }
 
 function CommandLineRestore($filename)
@@ -180,7 +180,7 @@ function CommandLineRestore($filename)
                    "-h" . escapeshellarg($C['db_hostname']) . " " .
                    "-f " .
                    escapeshellarg($C['db_name']) . " " .
-                   " <$filename >/dev/null 2>&1";
+                   " <" . escapeshellarg($filename) . " >/dev/null 2>&1";
 
         shell_exec($command);
     }

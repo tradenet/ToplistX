@@ -60,6 +60,13 @@ if( ($error = ValidLogin()) === TRUE )
             include_once('includes/main.php');
         } else if( ValidFunction($function) )
         {
+            if( !AdminViewOnly($function) && !CsrfValid($function) )
+            {
+                header('HTTP/1.0 403 Forbidden');
+                echo 'This request did not come from your control panel, or the page was open too long. Go back, reload the page and try again.';
+                exit;
+            }
+
             call_user_func($function);
         }
         else
@@ -1695,7 +1702,13 @@ function tlxDatabaseRestore()
     VerifyAdministrator();
     CheckAccessList();
 
-    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/{$_REQUEST['filename']}", FALSE);
+    // Only an existing file in data/
+    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/" . basename((string)$_REQUEST['filename']), FALSE);
+    if( !is_file($filename) )
+    {
+        $GLOBALS['message'] = 'There is no file named ' . h(basename((string)$_REQUEST['filename'])) . ' in the data directory';
+        return tlxShDatabaseTools();
+    }
 
     $tables = array();
     IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
@@ -1711,7 +1724,7 @@ function tlxDatabaseRestore()
                    "-h" . escapeshellarg($C['db_hostname']) . " " .
                    "-f " .
                    escapeshellarg($C['db_name']) . " " .
-                   " <$filename >/dev/null 2>&1 &";
+                   " <" . escapeshellarg($filename) . " >/dev/null 2>&1 &";
 
         shell_exec($command);
     }
@@ -2229,6 +2242,7 @@ function tlxLanguageFileSave()
     global $DB, $C, $L;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     if( is_writable("{$GLOBALS['BASE_DIR']}/includes/language.php") )
     {
@@ -2236,9 +2250,16 @@ function tlxLanguageFileSave()
 
         foreach( $L as $key => $value )
         {
-            $L[$key] = $_REQUEST[$key];
-            $value = str_replace("'", "\'", $_REQUEST[$key]);
-            $language .= "\$L['$key'] = '$value';\n";
+            // Keys missing from the form keep their text; values are written with var_export()
+            if( isset($_REQUEST[$key]) && is_string($_REQUEST[$key]) )
+            {
+                $L[$key] = $_REQUEST[$key];
+            }
+
+            if( is_string($key) && preg_match('~^[A-Za-z0-9_]+$~', $key) && is_scalar($L[$key]) )
+            {
+                $language .= "\$GLOBALS['L'][" . var_export($key, TRUE) . "] = " . var_export((string)$L[$key], TRUE) . ";\n";
+            }
         }
 
         $language .= "?>";
@@ -2651,13 +2672,34 @@ function tlxGeneralSettingsSave()
     $_REQUEST['domain'] = preg_replace('~^www\.~', '', $_SERVER['HTTP_HOST']);
     $_REQUEST['banner_dir'] = DirectoryFromRoot($_REQUEST['document_root'], $_REQUEST['banner_url']);
 
+    // The sendmail program or SMTP server
+    $_REQUEST['mailer'] = trim((string)($_REQUEST['mailer'] ?? ''));
+    if( ($_REQUEST['email_type'] ?? '') == MT_SENDMAIL && !IsSafeProgramPath($_REQUEST['mailer']) )
+    {
+        $v->SetError('The sendmail location must be a full path, such as /usr/sbin/sendmail');
+    }
+    else if( ($_REQUEST['email_type'] ?? '') == MT_SMTP && !preg_match('~^[A-Za-z0-9.-]+(:[0-9]{1,5})?$~', $_REQUEST['mailer']) )
+    {
+        $v->SetError('The SMTP server must be a hostname, optionally followed by :port');
+    }
+
     if( !$v->Validate() )
     {
         $C = array_merge($C, $_REQUEST);
         return $v->ValidationError('tlxShGeneralSettings');
     }
 
-    $_REQUEST = array_merge($server, $_REQUEST);
+    // Program locations and server features are detected, never taken from the request
+    foreach( ServerSettingNames() as $name )
+    {
+        unset($_REQUEST[$name]);
+    }
+
+    if( is_array($server) )
+    {
+        unset($server['message']);
+        $_REQUEST = array_merge($_REQUEST, $server);
+    }
 
     WriteConfig($_REQUEST);
 

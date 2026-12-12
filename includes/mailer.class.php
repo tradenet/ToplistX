@@ -59,7 +59,7 @@ class Mailer
 
     function SendSendmail(&$body, &$headers)
     {
-        if( ($pipe = popen("{$this->sendmail} -t", 'w')) == FALSE )
+        if( ($pipe = popen(escapeshellarg($this->sendmail) . " -t", 'w')) == FALSE )
         {
             return FALSE;
         }
