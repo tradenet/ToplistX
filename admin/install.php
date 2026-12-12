@@ -212,8 +212,8 @@ function CreateTables()
     $DB->Update('DELETE FROM `tlx_administrators` WHERE `username`=?', array('administrator'));
     $DB->Update('INSERT INTO `tlx_administrators` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 array('administrator',
-                      sha1($password),
-                      '',
+                      PasswordHash($password),
+                      null,
                       0,
                       'Administrator',
                       "webmaster@$domain",

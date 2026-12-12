@@ -560,22 +560,23 @@ function strtogmtime($string)
     }
 }
 
+// Random 12-character password of letters and at least two digits
 function RandomPassword()
 {
     $chars = array_merge(range('a', 'z'), range('A', 'Z'));
     $numbers = range(0, 9);
-    $number_locations = array(rand(0, 7), rand(0, 7));
+    $number_locations = array(random_int(0, 5), random_int(6, 11));
     $password = '';
 
-    for( $i = 0; $i < 8; $i++ )
+    for( $i = 0; $i < 12; $i++ )
     {
         if( in_array($i, $number_locations) )
         {
-            $password .= $numbers[array_rand($numbers)];
+            $password .= $numbers[random_int(0, count($numbers) - 1)];
         }
         else
         {
-            $password .= $chars[array_rand($chars)];
+            $password .= $chars[random_int(0, count($chars) - 1)];
         }
     }
 
@@ -1319,59 +1320,94 @@ function ValidAccountLogin()
 
     if( isset($_REQUEST['login_username']) && isset($_REQUEST['login_password']) )
     {
-        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=? AND `password`=?', array(Request('login_username', ''), sha1(Request('login_password', ''))));
+        $username = Request('login_username', '');
+        $password = Request('login_password', '');
 
-        if( $account )
+        if( LoginThrottled('account') )
         {
-            // Only allow active accounts to login
-            if( $account['status'] == STATUS_ACTIVE )
+            $error = $L['LOGIN_THROTTLED'] ?? 'Too many failed logins; please try again later';
+        }
+        else if( is_string($username) && is_string($password) )
+        {
+            EnsurePasswordColumns();
+
+            $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
+
+            if( $account && PasswordCheck($password, (string)$account['password'], $rehash) )
             {
-                // Setup the session
-                $session = sha1(uniqid(rand(), true) . Request('login_password', ''));
-                setcookie('toplistxaccount', 'username=' . urlencode(Request('login_username', '')) . '&session=' . $session, time() + 86400, '/', $C['cookie_domain']);
-                $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
-                $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
-                            array($account['username'],
-                                  $session,
-                                  time()));
+                LoginSucceeded('account');
 
-                // Get user defined fields and merge with default partner data
-                $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
-                $account = array_merge($account, $user_fields);
+                if( $rehash )
+                {
+                    $DB->Update('UPDATE `tlx_accounts` SET `password`=? WHERE `username`=?', array(PasswordHash($password), $account['username']));
+                }
 
-                return $account;
+                // Only allow active accounts to login
+                if( $account['status'] == STATUS_ACTIVE )
+                {
+                    // Setup the session; only a hash of the token is stored
+                    $session = RandomToken();
+                    SetSecureCookie('toplistxaccount', 'username=' . urlencode($account['username']) . '&session=' . $session, time() + ACCOUNT_SESSION_LENGTH, '/', $C['cookie_domain']);
+                    $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
+                    $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
+                                array($account['username'],
+                                      sha1($session),
+                                      time()));
+
+                    // Get user defined fields and merge with default partner data
+                    $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
+                    $account = array_merge($account, (array)$user_fields);
+
+                    return $account;
+                }
+                else
+                {
+                    $error = !empty($account['suspended']) ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                }
             }
             else
             {
-                $error = $account['suspended'] ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                LoginFailed('account');
             }
         }
     }
-    else if( isset($_COOKIE['toplistxaccount']) )
+    else if( isset($_COOKIE['toplistxaccount']) && is_string($_COOKIE['toplistxaccount']) )
     {
         parse_str($_COOKIE['toplistxaccount'], $cookie);
 
-        $session = $DB->Row('SELECT * FROM `tlx_account_logins` WHERE `username`=? AND `session`=?', array($cookie['username'], $cookie['session']));
+        $username = $cookie['username'] ?? '';
+        $token = $cookie['session'] ?? '';
+        $session = null;
 
-        if( $session )
+        if( is_string($username) && is_string($token) && $username !== '' && $token !== '' )
+        {
+            $session = $DB->Row('SELECT * FROM `tlx_account_logins` WHERE `username`=?', array($username));
+        }
+
+        if( $session && !empty($session['session']) && hash_equals((string)$session['session'], sha1($token)) && $session['session_start'] >= time() - ACCOUNT_SESSION_LENGTH )
         {
             $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($session['username']));
 
-            if( $account['status'] == STATUS_ACTIVE )
+            if( $account && $account['status'] == STATUS_ACTIVE )
             {
                 // Get user defined fields and merge with default partner data
                 $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
-                $account = array_merge($account, $user_fields);
+                $account = array_merge($account, (array)$user_fields);
 
                 return $account;
             }
             else
             {
-                $error = $account['suspended'] ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                $error = !empty($account['suspended']) ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
             }
         }
         else
         {
+            if( $session && $session['session_start'] < time() - ACCOUNT_SESSION_LENGTH )
+            {
+                $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($session['username']));
+            }
+
             $error = $L['EXPIRED_LOGIN'];
         }
     }
@@ -2042,5 +2078,144 @@ class UpdateBuilder extends SelectBuilder
 
         return $select;
     }
+}
+// ---------------------------------------------------------------------------
+// Passwords, login limits, cookies and random tokens
+// ---------------------------------------------------------------------------
+
+// Failed logins allowed from one IP address within the window (seconds)
+define('LOGIN_FAILURE_LIMIT', 10);
+define('LOGIN_FAILURE_WINDOW', 900);
+
+// Account sessions end this many seconds after login
+define('ACCOUNT_SESSION_LENGTH', 86400);
+
+function PasswordHash($password)
+{
+    return password_hash((string)$password, PASSWORD_DEFAULT);
+}
+
+// Check a password against a password_hash() hash or a legacy unsalted SHA-1
+// hash; $rehash is set when the stored hash should be replaced
+function PasswordCheck($password, $stored, &$rehash)
+{
+    $rehash = FALSE;
+
+    if( !is_string($password) || !is_string($stored) || $stored === '' )
+    {
+        return FALSE;
+    }
+
+    if( preg_match('~^[0-9a-f]{40}$~i', $stored) )
+    {
+        $rehash = hash_equals(strtolower($stored), sha1($password));
+        return $rehash;
+    }
+
+    if( !password_verify($password, $stored) )
+    {
+        return FALSE;
+    }
+
+    $rehash = password_needs_rehash($stored, PASSWORD_DEFAULT);
+
+    return TRUE;
+}
+
+// Older installs store passwords in CHAR(40) columns, too short for
+// password_hash(); widen them once
+function EnsurePasswordColumns()
+{
+    global $DB;
+    static $done = FALSE;
+
+    if( $done )
+    {
+        return;
+    }
+
+    foreach( array('tlx_administrators' => 'NOT NULL', 'tlx_accounts' => 'NULL') as $table => $null )
+    {
+        $column = $DB->Row("SHOW COLUMNS FROM `$table` LIKE 'password'");
+
+        if( $column && preg_match('~char\(40\)~i', $column['Type']) )
+        {
+            $DB->Update("ALTER TABLE `$table` MODIFY `password` VARCHAR(255) $null");
+        }
+    }
+
+    $done = TRUE;
+}
+
+function LoginFailureFile($scope)
+{
+    $dir = "{$GLOBALS['BASE_DIR']}/data/login_failures";
+
+    if( !is_dir($dir) )
+    {
+        @mkdir($dir, 0700);
+    }
+
+    return "$dir/" . sha1($scope . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+function LoginFailureTimes($scope)
+{
+    $file = LoginFailureFile($scope);
+    $times = array();
+
+    if( is_file($file) )
+    {
+        foreach( explode("\n", (string)@file_get_contents($file)) as $time )
+        {
+            if( ctype_digit($time) && $time > time() - LOGIN_FAILURE_WINDOW )
+            {
+                $times[] = $time;
+            }
+        }
+    }
+
+    return $times;
+}
+
+// Whether this IP address has failed to log in too often recently
+function LoginThrottled($scope)
+{
+    return count(LoginFailureTimes($scope)) >= LOGIN_FAILURE_LIMIT;
+}
+
+function LoginFailed($scope)
+{
+    $times = LoginFailureTimes($scope);
+    $times[] = time();
+    @file_put_contents(LoginFailureFile($scope), join("\n", $times), LOCK_EX);
+}
+
+function LoginSucceeded($scope)
+{
+    @unlink(LoginFailureFile($scope));
+}
+
+function RequestIsHttps()
+{
+    return (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') || ($_SERVER['SERVER_PORT'] ?? '') == 443;
+}
+
+// Cookie that scripts cannot read, not sent on cross-site requests, and only
+// sent over HTTPS when the page uses it
+function SetSecureCookie($name, $value, $expires, $path = '/', $domain = '')
+{
+    setcookie($name, $value, array('expires' => $expires,
+                                   'path' => $path,
+                                   'domain' => (string)$domain,
+                                   'secure' => RequestIsHttps(),
+                                   'httponly' => TRUE,
+                                   'samesite' => 'Lax'));
+}
+
+// Hex string from a cryptographically secure source
+function RandomToken($bytes = 20)
+{
+    return bin2hex(random_bytes($bytes));
 }
 ?>

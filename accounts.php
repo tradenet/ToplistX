@@ -73,16 +73,19 @@ function tlxAccountLogout()
 {
     global $C, $DB, $L, $t;
 
-    if( isset($_COOKIE['toplistxaccount']) )
+    if( isset($_COOKIE['toplistxaccount']) && is_string($_COOKIE['toplistxaccount']) )
     {
         parse_str($_COOKIE['toplistxaccount'], $cookie);
 
-        $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=? AND `session`=?',
-                    array($cookie['username'],
-                          $cookie['session']));
+        if( is_string($cookie['username'] ?? null) && is_string($cookie['session'] ?? null) )
+        {
+            $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=? AND `session`=?',
+                        array($cookie['username'],
+                              sha1($cookie['session'])));
+        }
     }
 
-    setcookie('toplistxaccount', '', time() - 3600, '/', $C['cookie_domain']);
+    SetSecureCookie('toplistxaccount', '', time() - 3600, '/', $C['cookie_domain']);
 
     $t->assign('logged_out', TRUE);
 
@@ -98,7 +101,8 @@ function tlxShAccountLogin($errors = null)
         $t->assign('logged_out', FALSE);
     }
     
-    if( !isset($_REQUEST['login_username']) )
+    // The login form shows the username again; it must be a plain string
+    if( !isset($_REQUEST['login_username']) || !is_string($_REQUEST['login_username']) )
     {
         $_REQUEST['login_username'] = '';
     }
@@ -241,7 +245,8 @@ function tlxAccountEdit()
         $v->Register($_REQUEST['new_password'], V_NOT_EQUALS, $L['USERNAME_IS_PASSWORD'], $account['username']);
         $v->Register($_REQUEST['new_password'], V_EQUALS, $L['PASSWORDS_DONT_MATCH'], $_REQUEST['confirm_password']);
 
-        $_REQUEST['password'] = sha1($_REQUEST['new_password']);
+        EnsurePasswordColumns();
+        $_REQUEST['password'] = PasswordHash($_REQUEST['new_password']);
     }
     else
     {
@@ -732,7 +737,7 @@ function tlxAccountAdd()
     {
         $_REQUEST['status'] = STATUS_UNCONFIRMED;
         $email_template = 'email-account-confirm.tpl';
-        $confirm_id = md5(uniqid(rand(), true));
+        $confirm_id = RandomToken(16);
         $t->assign('confirm_url', "{$C['install_url']}/accounts.php?r=confirm&id=$confirm_id");
 
         $DB->Update('INSERT INTO `tlx_account_confirms` VALUES (?,?,?)',
@@ -748,6 +753,7 @@ function tlxAccountAdd()
 
 
     // Add account information
+    EnsurePasswordColumns();
     $DB->Update('INSERT INTO `tlx_accounts` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 array($_REQUEST['username'],
                       $_REQUEST['email'],
@@ -763,7 +769,7 @@ function tlxAccountAdd()
                       MYSQL_NOW,
                       ($_REQUEST['status'] == STATUS_ACTIVE ? MYSQL_NOW : null),
                       MYSQL_NOW,
-                      sha1($_REQUEST['password']),
+                      PasswordHash($_REQUEST['password']),
                       $C['return_percent'],
                       $_REQUEST['status'],
                       0,
@@ -911,7 +917,7 @@ function tlxPasswordReset($errors = null)
             {
                 $v->SetError($L['ACCOUNT_PENDING']);
             }
-            else if( $account['suspended'] )
+            else if( !empty($account['suspended']) )
             {
                 $v->SetError($L['ACCOUNT_SUSPENDED']);
             }
@@ -923,7 +929,7 @@ function tlxPasswordReset($errors = null)
         return $v->ValidationError('tlxShPasswordReset', TRUE);
     }
 
-    $confirm_id = md5(uniqid(rand(), TRUE));
+    $confirm_id = RandomToken(16);
 
     $DB->Update('DELETE FROM `tlx_account_confirms` WHERE `username`=?', array($account['username']));
     $DB->Update('INSERT INTO `tlx_account_confirms` VALUES (?,?,?)',
@@ -964,8 +970,9 @@ function tlxPasswordResetConfirmed($errors = null)
         {
             $account['password'] = RandomPassword();
 
+            EnsurePasswordColumns();
             $DB->Update('UPDATE `tlx_accounts` SET `password`=? WHERE `username`=?',
-                        array(sha1($account['password']),
+                        array(PasswordHash($account['password']),
                               $account['username']));
 
             $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
