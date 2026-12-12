@@ -941,30 +941,22 @@ function tlxPasswordReset($errors = null)
 
     $v->Register($_REQUEST['email'], V_EMAIL, $L['INVALID_EMAIL']);
 
-    if( !empty($_REQUEST['email']) )
-    {
-        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `email`=?', array($_REQUEST['email']));
-
-        if( !$account )
-        {
-            $v->SetError($L['NO_MATCHING_EMAIL']);
-        }
-        else
-        {
-            if( $account['status'] != STATUS_ACTIVE )
-            {
-                $v->SetError($L['ACCOUNT_PENDING']);
-            }
-            else if( !empty($account['suspended']) )
-            {
-                $v->SetError($L['ACCOUNT_SUSPENDED']);
-            }
-        }
-    }
+    if( !is_string($_REQUEST['email']) ) $_REQUEST['email'] = '';
 
     if( !$v->Validate() )
     {
         return $v->ValidationError('tlxShPasswordReset', TRUE);
+    }
+
+    // The answer is the same whether or not the address has an account, so the
+    // form cannot be used to find out which addresses are registered
+    $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `email`=?', array($_REQUEST['email']));
+
+    if( !$account || $account['status'] != STATUS_ACTIVE || !empty($account['suspended']) )
+    {
+        $t->assign('account', array('email' => $_REQUEST['email']));
+        $t->display('accounts-password-reset-confirm.tpl');
+        return;
     }
 
     $confirm_id = RandomToken(16);

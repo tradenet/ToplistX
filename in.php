@@ -149,7 +149,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
     if( $account )
     {
         // Check the secret key
-        if( $C['tracking_mode'] == 'embedded' && (!isset($_GET['sk']) || $_GET['sk'] != $C['secret_key']) )
+        if( $C['tracking_mode'] == 'embedded' && (!isset($_GET['sk']) || !is_string($_GET['sk']) || !hash_equals((string)$C['secret_key'], $_GET['sk'])) )
         {
             // TODO: Log this cheating attempt
             return;
@@ -243,7 +243,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
             if( !isset($_COOKIE['tlxreferrer']) )
             {
                 echo '<script language="JavaScript" type="text/javascript">' .
-                     "document.cookie = 'tlxreferrer=".$account['username']."; path=/; expires=".gmdate('l, d-M-y H:i:s T', time() + 86400)."; domain={$C['cookie_domain']};'" .
+                     "document.cookie = 'tlxreferrer=".rawurlencode(in_referrer_cookie($account['username']))."; path=/; expires=".gmdate('l, d-M-y H:i:s T', time() + 86400)."; domain={$C['cookie_domain']};'" .
                      '</script>';
             }
             return;
@@ -252,7 +252,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         {
             // TODO: Forward surfer by category
             // TODO: Forward surfer by country
-            setcookie('tlxreferrer', $account['username'], time()+86400, '/', $C['cookie_domain']);
+            setcookie('tlxreferrer', in_referrer_cookie($account['username']), time()+86400, '/', $C['cookie_domain']);
             header("Location: {$C['forward_url']}", true, $C['redirect_code']);
         }
     }
@@ -277,6 +277,14 @@ else
 }
 
 // Log a database error and stop, without showing details to the visitor
+// Signed tlxreferrer cookie value; must match ReferrerCookieSignature() in includes/common.php
+function in_referrer_cookie($username)
+{
+    global $C;
+
+    return $username . '.' . substr(hash_hmac('sha256', (string)$username, 'toplistx-referrer|' . ($C['secret_key'] ?? '')), 0, 32);
+}
+
 function InDatabaseError($db_link)
 {
     error_log('ToplistX in.php database error: ' . ($db_link ? mysqli_error($db_link) : mysqli_connect_error()));
@@ -299,19 +307,22 @@ function prepare_query($db_link, $query, $binds)
     {
         if( $piece == '?' )
         {
-            if( !isset($binds[$index]) || $binds[$index] === NULL )
+            // Every value is quoted (MySQL converts quoted numbers); a value
+            // that is not a plain string or number (an array from the query
+            // string, for example) becomes NULL and matches nothing
+            if( !isset($binds[$index]) || !is_scalar($binds[$index]) )
                 $query_result .= 'NULL';
-            else if( is_numeric($binds[$index]) )
-                $query_result .= $binds[$index];
+            else if( is_bool($binds[$index]) )
+                $query_result .= $binds[$index] ? "'1'" : "'0'";
             else
-                $query_result .= "'" . mysqli_real_escape_string($db_link, $binds[$index]) . "'";
+                $query_result .= "'" . mysqli_real_escape_string($db_link, (string)$binds[$index]) . "'";
 
             $index++;
         }
         else if( $piece == '#' )
         {
-            $binds[$index] = str_replace('`', '\`', $binds[$index]);
-            $query_result .= "`" . $binds[$index] . "`";
+            // MySQL escapes a backtick inside an identifier by doubling it
+            $query_result .= "`" . str_replace('`', '``', (string)$binds[$index]) . "`";
             $index++;
         }
         else

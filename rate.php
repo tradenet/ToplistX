@@ -28,6 +28,9 @@ SetupRequest();
 
 $_REQUEST['id'] = $_REQUEST['id'] ?? '';
 $_REQUEST['rating'] = $_REQUEST['rating'] ?? ceil($C['max_rating']/2);
+
+// Ratings are whole numbers; anything else becomes 0, which the range check rejects
+$_REQUEST['rating'] = (is_scalar($_REQUEST['rating']) && ctype_digit((string)$_REQUEST['rating'])) ? (int)$_REQUEST['rating'] : 0;
 $_REQUEST['name'] = $_REQUEST['name'] ?? '';
 $_REQUEST['email'] = $_REQUEST['email'] ?? '';
 $_REQUEST['comment'] = $_REQUEST['comment'] ?? '';
@@ -265,9 +268,9 @@ function ProcessRating(&$account)
     global $C, $DB, $L, $t;
 
     $bad_rating = FALSE;
-    $referrer = $_SERVER['HTTP_REFERER'];
-    $parsed_referrer = parse_url($_SERVER['HTTP_REFERER']);
-    if( IsEmptyString($referrer) || $referrer == '-' || (strpos($C['install_url'], $parsed_referrer['host']) === FALSE && strpos($parsed_referrer['host'], $account['domain']) === FALSE) )
+    $referrer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+    $referrer_host = (string)(parse_url($referrer, PHP_URL_HOST) ?? '');
+    if( IsEmptyString($referrer) || $referrer == '-' || $referrer_host === '' || (strpos($C['install_url'], $referrer_host) === FALSE && strpos($referrer_host, $account['domain']) === FALSE) )
     {
         $bad_rating = TRUE;
     }
@@ -291,7 +294,7 @@ function ProcessRating(&$account)
     if( !$bad_rating )
     {
         $DB->Update('INSERT INTO `tlx_ip_log_ratings` VALUES (?,?,?,?)', array($account['username'], $long_ip, 1, MYSQL_NOW));
-        $DB->Update('UPDATE `tlx_accounts` SET `ratings`=`ratings`+1,`ratings_total`=`ratings_total`+? WHERE `username`=?', array($_REQUEST['rating'], $_REQUEST['id']));
+        $DB->Update('UPDATE `tlx_accounts` SET `ratings`=`ratings`+1,`ratings_total`=`ratings_total`+? WHERE `username`=?', array((int)$_REQUEST['rating'], $_REQUEST['id']));
     }
 
     setcookie('toplistx_ratings', CookieUsernamesValue($ratings), array('expires' => time()+604800, 'path' => '/', 'domain' => $C['cookie_domain'], 'httponly' => TRUE, 'samesite' => 'Lax'));

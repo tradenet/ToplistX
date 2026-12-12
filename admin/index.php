@@ -2005,6 +2005,7 @@ function tlxEmailTemplateLoad()
     global $DB, $C;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     $template_file = SafeFilename("{$GLOBALS['BASE_DIR']}/templates/{$_REQUEST['template']}");
     IniParse($template_file, $_REQUEST, TRUE);
@@ -2057,6 +2058,7 @@ function tlxScriptTemplateLoad()
     global $DB, $C;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     $template_file = SafeFilename("{$GLOBALS['BASE_DIR']}/templates/{$_REQUEST['template']}");
     $_REQUEST['code'] = file_get_contents($template_file);
@@ -2243,6 +2245,7 @@ function tlxShLanguageFile()
     global $DB, $C, $L;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     include_once('includes/language.php');
 }

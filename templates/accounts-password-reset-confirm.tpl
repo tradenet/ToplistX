@@ -20,7 +20,7 @@
 <table cellspacing="1" cellpadding="5" width="100%" class="rows">
 <tr>
 <td>
-Your account has been located and a confirmation e-mail message has been sent to {$account.email|htmlspecialchars} with
+If an active account uses {$account.email|htmlspecialchars}, a confirmation e-mail message has been sent to that address with
 instructions on how to reset your account password.  This confirmation e-mail should arrive within a few minutes and will
 be valid for 24 hours.
 </td>

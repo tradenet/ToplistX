@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     $raw_out = false;
     $raw_click = false;
     $account = null;
-    $referrer_account = !empty($_COOKIE['tlxreferrer']) ? $_COOKIE['tlxreferrer'] : null;
+    $referrer_account = ReferrerCookieAccount();
     $first_click = empty($_COOKIE['tlxfirst']) ? true : false;
     $sites_sent_to = CookieUsernames('tlxsent');
     $send_to_trade = true;

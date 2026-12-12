@@ -808,6 +808,30 @@ function OutUrlSignature($url)
     return substr(hash_hmac('sha256', (string)$url, 'toplistx-out|' . ($C['secret_key'] ?? '')), 0, 32);
 }
 
+// The tlxreferrer cookie names the account that sent the visitor, and out.php
+// credits clicks to it. in.php signs it with the secret key (see
+// in_referrer_signature() in in.php, which must match) so a visitor cannot name
+// any account they like.
+function ReferrerCookieSignature($username)
+{
+    global $C;
+
+    return substr(hash_hmac('sha256', (string)$username, 'toplistx-referrer|' . ($C['secret_key'] ?? '')), 0, 32);
+}
+
+// The account named by a correctly signed tlxreferrer cookie, or null
+function ReferrerCookieAccount()
+{
+    $value = $_COOKIE['tlxreferrer'] ?? null;
+
+    if( !is_string($value) || !preg_match('~^([^.]+)\.([0-9a-f]{32})$~', $value, $matches) )
+    {
+        return null;
+    }
+
+    return hash_equals(ReferrerCookieSignature($matches[1]), $matches[2]) ? $matches[1] : null;
+}
+
 // The skim destination from out.php's u= (and us=), or null to use the normal destination.
 // u must be an http(s) URL; with "signed out URLs" on, it must also carry a valid us=.
 function OutSkimUrl()
@@ -1423,22 +1447,23 @@ function VerifyCaptcha(&$v, $cookie = 'toplistxcaptcha')
 {
     global $DB, $L, $C;
 
-    if( !isset($_COOKIE[$cookie]) )
+    if( !isset($_COOKIE[$cookie]) || !is_string($_COOKIE[$cookie]) || $_COOKIE[$cookie] === '' )
     {
         $v->SetError($L['COOKIES_REQUIRED']);
     }
     else
     {
         $captcha = $DB->Row('SELECT * FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
+        $answer = Request('captcha', '');
 
-        if( strtoupper($captcha['code']) != strtoupper(Request('captcha', '')) )
+        // Each code can be tried once, right or wrong; a new image gives a new code
+        $DB->Update('DELETE FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
+        setcookie($cookie, '', time() - 3600, '/', $C['cookie_domain']);
+
+        if( !is_array($captcha) || !is_string($captcha['code'] ?? null) || $captcha['code'] === '' || !is_string($answer) ||
+            !hash_equals(strtoupper($captcha['code']), strtoupper($answer)) )
         {
             $v->SetError($L['INVALID_CODE']);
-        }
-        else
-        {
-            $DB->Update('DELETE FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
-            setcookie($cookie, '', time() - 3600, '/', $C['cookie_domain']);
         }
     }
 }
