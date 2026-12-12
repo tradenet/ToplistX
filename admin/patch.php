@@ -15,6 +15,9 @@
 
 define('ToplistX', TRUE);
 
+// The includes below are relative to the admin folder (also for "php admin/patch.php")
+chdir(__DIR__);
+
 require_once('../includes/common.php');
 require_once('includes/functions.php');
 require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
