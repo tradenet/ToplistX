@@ -492,7 +492,6 @@ function GetServerCapabilities()
                     'mysqldump' => null,
                     'convert' => null,
                     'composite' => null,
-                    'dig' => null,
                     'tar' => null,
                     'gzip' => null,
                     'message' => array(),
@@ -575,8 +574,6 @@ function GetServerCapabilities()
             $server['convert'] = LocateExecutable('convert', null, null, $open_basedir);
             $server['composite'] = LocateExecutable('composite', null, null, $open_basedir);
             
-            // Check for dig
-            $server['dig'] = LocateExecutable('dig', null, null, $open_basedir);
             
             // Check for archiving executables
             $server['tar'] = LocateExecutable('tar', null, null, $open_basedir);

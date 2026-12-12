@@ -65,7 +65,7 @@ class Validator
                     break;
 
                 case V_URL:
-                    $result = $this->to_bool(preg_match('!^http(s)?://[\w-]+\.[\w-]+(\S+)?$!i', $field));
+                    $result = $this->to_bool(preg_match('!^http(s)?://[\w-]+\.[\w-]+(\S+)?$!i', $field)) && IsValidHttpUrl($field);
                     break;
 
                 case V_EMPTY:
@@ -165,7 +165,7 @@ class Validator
 
                 case V_URL_WORKING_300:
                 case V_URL_WORKING_400:
-                    $result = $this->to_bool(preg_match('!^http(s)?://[\w-]+\.[\w-]+(\S+)?$!i', $field));
+                    $result = $this->to_bool(preg_match('!^http(s)?://[\w-]+\.[\w-]+(\S+)?$!i', $field)) && IsValidHttpUrl($field);
 
                     if( $result !== FALSE )
                     {

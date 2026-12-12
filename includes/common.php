@@ -1388,44 +1388,81 @@ function FormatSpaceSeparated($words)
     return join(' ', array_unique(explode(' ', $words)));
 }
 
+// Name servers of the URL's domain, from DNS (no shell). The host must be a
+// plain host name, since site URLs come from sign-ups.
 function GetNameServers($url)
 {
-    global $C;
-
     $nameservers = array();
 
-    if( $C['dig'] ?? false )
+    $parsed_url = is_string($url) ? @parse_url($url) : FALSE;
+
+    if( $parsed_url === FALSE || !isset($parsed_url['host']) || !IsValidHostname($parsed_url['host']) || filter_var($parsed_url['host'], FILTER_VALIDATE_IP) !== FALSE )
     {
-        $parsed_url = @parse_url($url);
-
-        if( $parsed_url !== FALSE )
-        {
-            $domain = str_replace('www.', '', $parsed_url['host']);
-            $found = FALSE;
-
-            while( substr_count($domain, '.') >= 1 )
-            {
-                $output = shell_exec("{$C['dig']} $domain NS +nocmd +nostats +noquestion +nocomment");
-
-                foreach( explode("\n", $output) as $line )
-                {
-                    if( preg_match('~NS\s+([^\s]+)$~i', $line, $matches) )
-                    {
-                        $nameservers[] = preg_replace('~\.$~', '', $matches[1]);
-                    }
-                }
-
-                if( $found )
-                {
-                    break;
-                }
-
-                $domain = substr($domain, strpos($domain, '.') + 1);
-            }
-        }
+        return $nameservers;
     }
 
-    return array_unique($nameservers);
+    $domain = preg_replace('~^www\.~i', '', strtolower($parsed_url['host']));
+
+    // Walk up to the parent domain until one has NS records
+    while( substr_count($domain, '.') >= 1 )
+    {
+        $records = @dns_get_record($domain, DNS_NS);
+
+        if( is_array($records) )
+        {
+            foreach( $records as $record )
+            {
+                if( !empty($record['target']) )
+                {
+                    $nameservers[] = strtolower(rtrim($record['target'], '.'));
+                }
+            }
+        }
+
+        if( count($nameservers) )
+        {
+            break;
+        }
+
+        $domain = substr($domain, strpos($domain, '.') + 1);
+    }
+
+    return array_values(array_unique($nameservers));
+}
+
+// A plain host name (letters, digits, hyphens and underscores, with at least
+// one dot) or an IPv4 address
+function IsValidHostname($host)
+{
+    if( !is_string($host) || strlen($host) > 253 )
+    {
+        return FALSE;
+    }
+
+    if( filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE )
+    {
+        return TRUE;
+    }
+
+    return preg_match('~^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)+$~i', $host) === 1;
+}
+
+// An http or https URL with a plain host name, and no spaces or control characters
+function IsValidHttpUrl($url)
+{
+    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f]~', $url) )
+    {
+        return FALSE;
+    }
+
+    $parsed = @parse_url($url);
+
+    if( $parsed === FALSE || !isset($parsed['scheme']) || !isset($parsed['host']) || !in_array(strtolower($parsed['scheme']), array('http', 'https')) )
+    {
+        return FALSE;
+    }
+
+    return IsValidHostname($parsed['host']);
 }
 
 function CheckBlacklistRating(&$rating, $full_check = FALSE)
@@ -1455,16 +1492,14 @@ function CheckBlacklistAccount(&$account, $full_check = FALSE)
                     'word' => array($account['title'], $account['description'], $account['keywords']),
                     'html' => array($account['html']),
                     'headers' => array($account['headers']),
-                    'dns' => GetNameServers($account['site_url']));
+                    'dns' => BlacklistHasType('dns') ? GetNameServers($account['site_url']) : array());
 
     return CheckBlacklistGeneric($checks, $full_check);
 }
 
-function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
+function LoadBlacklist()
 {
     global $DB, $BL_CACHE;
-
-    $found = array();
 
     if( !is_array($BL_CACHE) )
     {
@@ -1477,6 +1512,34 @@ function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
         }
         $DB->Free($result);
     }
+}
+
+// Whether the blacklist has any entries of a type, so lookups such as name
+// servers are only made when something will be checked against them
+function BlacklistHasType($type)
+{
+    global $BL_CACHE;
+
+    LoadBlacklist();
+
+    foreach( $BL_CACHE as $item )
+    {
+        if( $item['type'] == $type )
+        {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
+{
+    global $DB, $BL_CACHE;
+
+    $found = array();
+
+    LoadBlacklist();
 
     foreach( $BL_CACHE as $item )
     {
