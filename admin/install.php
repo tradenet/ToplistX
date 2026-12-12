@@ -54,7 +54,7 @@ function Initialize()
             else
             {
                 // Create database tables and setup initial login
-                FileWrite("{$GLOBALS['BASE_DIR']}/data/.htaccess", "deny from all");
+                FileWrite("{$GLOBALS['BASE_DIR']}/data/.htaccess", "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order allow,deny\n    Deny from all\n</IfModule>\n");
                 CreateTables();
                 WriteConfig($_REQUEST);
                 RecompileTemplates();

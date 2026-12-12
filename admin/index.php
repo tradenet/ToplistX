@@ -1641,12 +1641,17 @@ function tlxDatabaseBackup()
     VerifyAdministrator();
     CheckAccessList();
 
-    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/{$_REQUEST['filename']}", FALSE);
+    // A random part in the name keeps backups from being guessed if data/ is reachable over the web
+    $requested = basename((string)$_REQUEST['filename']);
+    $extension = strtolower(pathinfo($requested, PATHINFO_EXTENSION));
+    $base = ($extension === '' ? $requested : substr($requested, 0, -strlen($extension) - 1));
+    $backup_name = $base . '-' . bin2hex(random_bytes(8)) . '.' . ($extension === '' ? 'txt' : $extension);
+    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/$backup_name", FALSE);
 
     $tables = array();
     IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
 
-    $GLOBALS['message'] = 'Database backup is in progress, allow a few minutes to complete before downloading the backup file';
+    $GLOBALS['message'] = 'Database backup to data/' . h($backup_name) . ' is in progress, allow a few minutes to complete before downloading the backup file';
 
     // Run mysqldump in the background
     if( $C['shell_exec'] && !empty($C['mysqldump']) )
@@ -1673,12 +1678,12 @@ function tlxDatabaseBackup()
     else
     {
         DoBackup($filename, $tables);
-        $GLOBALS['message'] = 'Database backup has been completed';
+        $GLOBALS['message'] = 'Database backup to data/' . h($backup_name) . ' has been completed';
     }
 
     StoreValue('last_backup', MYSQL_NOW);
 
-    @chmod($filename, 0666);
+    @chmod($filename, 0644);
 
     tlxShDatabaseTools();
 }

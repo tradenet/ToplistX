@@ -1,0 +1,4 @@
+# Runtime data: backups, login throttling and other files written by the software
+data/*
+!data/index.html
+!data/.htaccess
