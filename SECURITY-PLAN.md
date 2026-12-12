@@ -5,6 +5,7 @@
 **Scope:** Security review of the PHP 8 port (MySQL storage) as of commit `bd8e222`
 **Phase 1 completed:** 2026-12-12 on branch `security-phase1` (Issues 1–6)
 **Phase 2 completed:** 2026-12-12 on branch `security-phase2` (Issues 7–11, plus an Issue 3 follow-up and the e-mail fix from Issue 12)
+**Phase 3 completed:** 2026-12-12 on branch `security-phase3` (Issues 12–14)
 **Companions:** `TGPX-Phoenix/SECURITY-PLAN.md`, `LinkX/SECURITY-PLAN.md` and `TradeX/SECURITY-PLAN.md`. ToplistX shares the JMB template compiler, `Http` class, error handler and control-panel layout with TGPX, so several fixes there carry over.
 
 ---
@@ -45,9 +46,9 @@
 | 9 | MEDIUM | 2 | ✅ | SSRF from the public sign-up and edit forms: any host and port (the `file://` redirect claim was wrong, see the correction) | `includes/http.class.php`, `accounts.php` |
 | 10 | MEDIUM | 2 | ✅ | Open redirects through `out.php?u=` and the admin login's `ref_url` | `out.php`, `admin/index.php` |
 | 11 | MEDIUM | 2 | ✅ | Errors shown to visitors with SQL text and stack traces; `server-test.php` exposes `phpinfo()` | `includes/common.php`, `includes/mysql.class.php`, `in.php`, `utilities/server-test.php` |
-| 12 | LOW | 3 | ⬜ | PHP 8 breakage: e-mail (fixed in Phase 2), settings missing until Global Settings is saved, undefined template variables, `image.php` uses `mysql_*`, built-in backup calls removed functions | several |
-| 13 | LOW | 3 | ⬜ | Deployment hygiene: config and language files rewritten in place and tracked in git, utilities with no login, unauthenticated `patch.php`, installer config-key injection | `includes/config.php`, `includes/language.php`, `utilities/`, `admin/patch.php`, `admin/install.php` |
-| 14 | LOW | 3 | ⬜ | Smaller items: captcha guessing, e-mail enumeration, missing IP access-list checks, click and rating fraud | several |
+| 12 | LOW | 3 | ✅ | PHP 8 breakage: e-mail (fixed in Phase 2), settings missing until Global Settings is saved, undefined template variables, `image.php` uses `mysql_*`, built-in backup calls removed functions | several |
+| 13 | LOW | 3 | ✅ | Deployment hygiene: config and language files rewritten in place and tracked in git, utilities with no login, unauthenticated `patch.php`, installer config-key injection | `includes/config.php`, `includes/language.php`, `utilities/`, `admin/patch.php`, `admin/install.php` |
+| 14 | LOW | 3 | ✅ | Smaller items: captcha guessing, e-mail enumeration, missing IP access-list checks, click and rating fraud | several |
 
 ---
 
@@ -362,6 +363,19 @@ Log details, and show visitors a generic message. Keep details in the control pa
 
 Make the `Mailer` settings public, or set them through the constructor. Fill missing settings with defaults. Move `image.php` to the `DB` class. Replace the removed calls, and cast and clamp `p`/`pp` (as in TradeX Issue 15).
 
+**Done** (commit `8036e8c`; e-mail in Phase 2):
+- **Templates:** the compiler reads variables as `($this->vars['x'] ?? null)` in output and `{if}` tags, and casts the input of string modifiers (`htmlspecialchars`, `urlencode`, `nl2br` and others) to string. Assignment targets are unchanged. All shipped templates compile and pass `php -l`.
+- **Settings:** `ConfigDefaults()` in `includes/common.php` holds the 51 settings that do not depend on the server. They fill in whatever `config.php` lacks, and Global Settings uses the same list for its first form, so the two cannot drift apart.
+- **`image.php`** uses mysqli prepared statements and logs database errors. Without a Ranking Images URL setting, it uses the `images` folder next to itself.
+- **Backup and restore** without the shell tools go through a new `DB::RawQuery()`, so the private handle stays private. Backups now keep NULL and empty strings apart.
+- **`patch.php`:** `ENGINE=MyISAM`.
+- **`comments.php`:** `p` and `pp` must be digits; `pp` is clamped to 1–100.
+- **Found while testing:**
+  - Sign-up stopped on PHP 8 whenever the form had no banner size fields (`Undefined array key "banner_width"`); they now default to 0. Text fields sent as arrays count as empty. A site URL without a host no longer stops sign-up or the control panel's account forms.
+  - The account overview and the control panel's account search stopped for accounts without stats, because `number_format(null)` is deprecated; inputs are cast.
+  - The Issue 11 test used that sign-up failure to produce a public error. It now uses a test-only page.
+- **Not changed:** the error handler still stops on every warning (as decided for TradeX); each warning found was fixed instead.
+
 ---
 
 ## Issue 13 — LOW: Deployment Hygiene
@@ -376,6 +390,17 @@ Make the `Mailer` settings public, or set them through the constructor. Fill mis
 - **`admin/patch.php`** runs schema changes with no login. Require an admin, or CLI.
 - **`admin/install.php`** is open until the config has a database user. Before that, anyone can point the site at their own database and use the `WriteConfig()` key injection (Issue 7).
 
+**Done** (commit `b8f1a92`):
+- `reset-access.php`, `reset-install.php`, `arp-convert.php` and `arphp-convert.php` run only from the command line and need `--confirm`; in a browser they answer 404. The converters wipe accounts, categories and pages before importing, so they count as destructive. The `call_user_func($_REQUEST['r'])` dispatch is gone.
+- `mysql-change.php` is a command-line tool using mysqli (it used the removed `mysql_*` functions). It prompts for the password and saves only after a test connection works.
+- `server-test.php` uses mysqli, escapes MySQL errors and refuses to run next to a configured install. Its MySQL check stays open before installing, like `install.php`. It also reads GD's `JPEG Support` key (`JPG Support` was a warning on PHP 8).
+- The scripts work from `utilities/` or `admin/`. **Correction:** the control panel refused to run while a `utilities/` folder existed. Git deployments carry that folder, so a site deployed with git could never use the control panel. The check now looks for old, browser-usable copies in `admin/`, which are the real risk.
+- `admin/patch.php` needs a logged-in administrator in a browser; the command line still works.
+- The utility and conversion documents describe the command-line use.
+- **Maintainer decisions, not changed:**
+  - `includes/config.php` and `includes/language.php` stay tracked. Untracking them would make `git pull` delete them on live sites (same decision as TradeX). Since Issue 7 they are written with `var_export()`, and the database password belongs only in the live copy.
+  - `install.php` stays open until the database is configured. Install promptly, and delete `install.php` afterwards; the control panel warns while it exists.
+
 ---
 
 ## Issue 14 — LOW: Smaller Items
@@ -386,6 +411,15 @@ Make the `Mailer` settings public, or set them through the constructor. Fill mis
 - **Click fraud:** `out.php` credits clicks to the account named in the visitor's `tlxreferrer` cookie, which anyone can set. In embedded mode the secret key is compared with `!=` and travels in the query string. These are inherent to the design, but signing the referrer cookie with the secret key would stop direct forgery.
 - **Rating checks:** `rate.php` trusts the `Referer` header. The `ratings_total` increment binds `$_REQUEST['rating']` after `V_BETWEEN`; cast it to `int`.
 - **`in.php`'s own `prepare_query()`** escapes identifier backticks with a backslash (wrong for MySQL), and puts `is_numeric()` values in unquoted. Only server-chosen values reach it today. Switch `in.php` to the `DB` class.
+
+**Done** (commit `84d9138`):
+- **Captcha:** the code is deleted on every attempt and compared with `hash_equals()`. An unknown session or an array answer counts as a wrong code (before, it was a PHP error).
+- **Password reset:** the same page for every well-formed address: "If an active account uses …". Only active, unsuspended accounts get a confirmation. The `accounts-password-reset-confirm.tpl` wording changed to match; a customised copy of that template should be updated by hand.
+- **Access list:** added to `tlxShLanguageFile`, `tlxScriptTemplateLoad` and also `tlxEmailTemplateLoad`, which the audit missed. `tlxLanguageFileSave` was done in Phase 2.
+- **Referrer cookie:** `in.php` sets `tlxreferrer` to `username.signature` (HMAC with the secret key). `out.php` credits clicks only to a correct signature, so unsigned and forged cookies are ignored. **Correction:** the embedded-mode secret key is checked in `in.php`, not `out.php`; it is now compared with `hash_equals()`, and an array value is refused.
+- **Ratings:** only whole numbers are accepted, and the value is bound as `int`. The `Referer` check stays (it is the design), but a rating without a `Referer` is now simply not counted; before, it was a PHP error.
+- **`in.php`:** kept its own light query helper rather than loading the `DB` class on every hit. It now quotes every value, binds booleans as 0/1, turns arrays from the query string into NULL, and doubles backticks in identifiers.
+- **Still inherent to the design:** click and rating counts can be inflated by real visits from many addresses; the proxy, robot and IP-log checks are the defence.
 
 ---
 
@@ -451,3 +485,18 @@ The Phase 1 suites were updated to send the CSRF token the way the browser does,
 | E-mail with a stand-in sendmail | 5 | all pass |
 
 Not tested: SMTP delivery, and a real browser (jsdom ran the control panel's own scripts).
+
+### Phase 3 results (2026-12-12)
+
+All Phase 1 and Phase 2 suites were run again on fresh installs and pass. The Issue 11 suite now has 12 checks: it makes its public error with a test-only page, and checks that sign-up no longer fails.
+
+| Suite | Checks | Result |
+|---|---|---|
+| Issue 12 template compiler (missing variables, NULL in modifiers) | 9 | all pass |
+| Issue 12 over HTTP on a fresh install (sign-up form, captcha, overview, `image.php`, `comments.php`, `patch.php`, built-in backup and restore) | 23 | all pass |
+| Issue 13 utilities (browser refused, `--confirm`, reset, converters, `mysql-change`, `server-test`, control-panel guard) | 27 | all pass |
+| Issue 14 over HTTP (captcha, password reset, access list, referrer cookie, embedded key, `in.php` values, ratings) | 35 | all pass |
+
+The jsdom suite needs Global Settings saved first: on a fresh install the control panel opens the settings page by itself.
+
+Not tested: the AutoRank conversions with real AutoRank data (only up to the directory check), and `server-test.php` under Apache.

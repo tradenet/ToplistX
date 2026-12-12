@@ -37,11 +37,11 @@
     </div>
     
     <div class="fieldgroup">
-      <label class="lesspad">Raw In:</label>  <?php echo number_format($item['raw_in_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
-      <b style="padding: 0px 3px 0px 25px;">Unique In:</b>  <?php echo number_format($item['unique_in_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
-      <b style="padding: 0px 3px 0px 25px;">Raw Out:</b>  <?php echo number_format($item['raw_out_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
-      <b style="padding: 0px 3px 0px 25px;">Unique Out:</b>  <?php echo number_format($item['unique_out_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
-      <b style="padding: 0px 3px 0px 25px;">Clicks:</b>  <?php echo number_format($item['clicks_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
+      <label class="lesspad">Raw In:</label>  <?php echo number_format((float)$item['raw_in_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
+      <b style="padding: 0px 3px 0px 25px;">Unique In:</b>  <?php echo number_format((float)$item['unique_in_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
+      <b style="padding: 0px 3px 0px 25px;">Raw Out:</b>  <?php echo number_format((float)$item['raw_out_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
+      <b style="padding: 0px 3px 0px 25px;">Unique Out:</b>  <?php echo number_format((float)$item['unique_out_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
+      <b style="padding: 0px 3px 0px 25px;">Clicks:</b>  <?php echo number_format((float)$item['clicks_total'], 0, $C['dec_point'], $C['thousands_sep']); ?>
     </div>
     
     <div class="fieldgroup">

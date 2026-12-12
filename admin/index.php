@@ -13,10 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-if( is_dir('../utilities') )
+// Older copies of the utilities ran in a browser without a login once placed
+// here; the current ones only run from the command line
+foreach( array('arp-convert.php', 'arphp-convert.php', 'reset-access.php', 'reset-install.php', 'mysql-change.php') as $utility )
 {
-    echo "For security purposes, please remove the utilities directory of your ToplistX installation";
-    exit;
+    if( is_file($utility) && strpos((string)@file_get_contents($utility), "PHP_SAPI !== 'cli'") === FALSE )
+    {
+        echo "For security purposes, please delete admin/" . htmlspecialchars($utility) . " from your ToplistX installation";
+        exit;
+    }
 }
 
 
@@ -281,7 +286,7 @@ function tlxAccountAdd()
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
     $v->Register($_REQUEST['username'], V_LENGTH, 'The account username must be between 4 and 32 characters', '4,32');
@@ -425,7 +430,7 @@ function tlxAccountEdit()
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
     $v->Register($_REQUEST['email'], V_EMAIL, 'The E-mail Address is not properly formatted');
@@ -2000,6 +2005,7 @@ function tlxEmailTemplateLoad()
     global $DB, $C;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     $template_file = SafeFilename("{$GLOBALS['BASE_DIR']}/templates/{$_REQUEST['template']}");
     IniParse($template_file, $_REQUEST, TRUE);
@@ -2052,6 +2058,7 @@ function tlxScriptTemplateLoad()
     global $DB, $C;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     $template_file = SafeFilename("{$GLOBALS['BASE_DIR']}/templates/{$_REQUEST['template']}");
     $_REQUEST['code'] = file_get_contents($template_file);
@@ -2238,6 +2245,7 @@ function tlxShLanguageFile()
     global $DB, $C, $L;
 
     VerifyAdministrator();
+    CheckAccessList();
 
     include_once('includes/language.php');
 }

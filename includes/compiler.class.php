@@ -148,7 +148,7 @@ class Compiler
         // Tag name is a variable
         if( $tag['tag'][0] == '$' )
         {            
-            $_return = $this->parse_vars($tag['tag'] . ($tag['modifiers'] ? '|' . $tag['modifiers'] : ''));
+            $_return = $this->parse_vars($tag['tag'] . ($tag['modifiers'] ? '|' . $tag['modifiers'] : ''), TRUE);
             return S_PHP . " echo $_return; " . E_PHP;
         }
 
@@ -1036,7 +1036,7 @@ class Compiler
         if( isset($token_count['(']) && $token_count['('] != $token_count[')'] )
             $this->syntax_error("unbalanced parenthesis in if statement");
 
-        $tag_args = $this->parse_vars($tag_args);
+        $tag_args = $this->parse_vars($tag_args, TRUE);
 
         if( $elseif )
             return S_PHP . " elseif( $tag_args ): " . E_PHP;
@@ -1256,12 +1256,14 @@ class Compiler
         return $parsed;
     }
 
-    function parse_vars($input)
+    // $read: the variables are only read (echo, if, modifier arguments), so an unset one
+    // reads as null instead of raising a warning.  Assignment targets keep the plain form.
+    function parse_vars($input, $read = FALSE)
     {
-        return preg_replace_callback('~(\$[a-z0-9._\[\]]+)(\|{1}.*)?~i', array(&$this, 'parse_vars_callback'), $input);
+        return preg_replace_callback('~(\$[a-z0-9._\[\]]+)(\|{1}.*)?~i', function($matches) use ($read) { return $this->parse_vars_callback($matches, $read); }, (string)$input);
     }
 
-    function parse_vars_callback($matches)
+    function parse_vars_callback($matches, $read = FALSE)
     {
         $variable = $matches[1];
         $modifiers = substr($matches[2] ?? '', 1);
@@ -1275,6 +1277,11 @@ class Compiler
         else
         {
             $parsed_var = preg_replace('~\$([a-z0-9_]+)~i', '$this->vars[\'\1\']', $variable);
+        }
+
+        if( $read )
+        {
+            $parsed_var = "($parsed_var ?? null)";
         }
 
 
@@ -1291,12 +1298,17 @@ class Compiler
                     if( $function == 'htmlspecialchars' && empty($args) )
                         $args = 'ENT_QUOTES';
 
-                    $args = $this->parse_vars($args);
+                    $args = $this->parse_vars($args, $read);
                     
                     if( !empty($args) )
                         $args = ", " . preg_replace('~::~', ', ', $args);                   
+
+                    // PHP's string functions no longer accept null
+                    $value = in_array(strtolower($function), array('htmlspecialchars', 'htmlentities', 'urlencode', 'rawurlencode', 'nl2br', 'strtolower', 'strtoupper',
+                                                                   'ucfirst', 'ucwords', 'trim', 'addslashes', 'strip_tags', 'stripslashes', 'wordwrap', 'strlen'))
+                             ? "(string)$parsed_var" : $parsed_var;
                     
-                    $parsed_var = "$function($parsed_var$args)";
+                    $parsed_var = "$function($value$args)";
                 }
             }
         }

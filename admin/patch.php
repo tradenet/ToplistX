@@ -15,12 +15,30 @@
 
 define('ToplistX', TRUE);
 
+// The includes below are relative to the admin folder (also for "php admin/patch.php")
+chdir(__DIR__);
+
 require_once('../includes/common.php');
 require_once('includes/functions.php');
 require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
 
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
 $DB->Connect();
+
+// Schema changes may only be run by a logged-in administrator (or from the command line)
+if( php_sapi_name() != 'cli' )
+{
+    require_once("{$GLOBALS['BASE_DIR']}/includes/template.class.php");
+
+    if( ValidLogin() !== TRUE )
+    {
+        http_response_code(403);
+        echo "Access denied: log in to the control panel as an administrator first, then load this page again.";
+        exit;
+    }
+
+    VerifyAdministrator();
+}
 
 // Check consistency of last_updates
 $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
@@ -46,14 +64,14 @@ $tables = $DB->GetTables();
 // Create the tlx_account_ranks table
 if( !isset($tables['tlx_account_ranks']) )
 {
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_ranks` ( {$table_defs['tlx_account_ranks']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_ranks` ( {$table_defs['tlx_account_ranks']} ) ENGINE=MyISAM");
 }
 
 
 // Create the tlx_account_ranks table
 if( !isset($tables['tlx_account_category_ranks']) )
 {
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_category_ranks` ( {$table_defs['tlx_account_category_ranks']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_category_ranks` ( {$table_defs['tlx_account_category_ranks']} ) ENGINE=MyISAM");
 }
 
 
@@ -77,7 +95,7 @@ $columns = $DB->GetColumns('tlx_ip_log_ratings', TRUE);
 if( !isset($columns['last_rating']) )
 {
     $DB->Update('DROP TABLE `tlx_ip_log_ratings`');
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_ip_log_ratings` ( {$table_defs['tlx_ip_log_ratings']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_ip_log_ratings` ( {$table_defs['tlx_ip_log_ratings']} ) ENGINE=MyISAM");
 }
 
 

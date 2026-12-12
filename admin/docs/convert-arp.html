@@ -69,25 +69,23 @@ converted or may need some tweaking after the conversion is complete.  Here are 
 <br />
 
 <div class="note">
-You will need shell access (through telnet or SSH) to your server to run the conversion script from the command line
+You will need shell access (through SSH) to your server: the conversion script runs only from the command line, and does nothing when opened in a browser
 </div>
 
 <br />
 
-The conversion script can be run from the command line of your server, and this is the recommended method if you have a large number of accounts and/or pages to
-convert (5,000+).  The conversion process is the same as listed below, however instead of accessing the conversion script through your browser you
-will run it from the command line of your server using the PHP CLI executable.  The command you will use will be something like this:
+The conversion script runs from the command line of your server using the PHP CLI executable.  The command you will use will be something like this:
 
 <br />
 <br />
 
-/usr/local/bin/php arp-convert.php /full/path/to/arp
+/usr/local/bin/php utilities/arp-convert.php /full/path/to/arp --confirm
 
 <br />
 <br />
 
 Where /usr/local/bin/php is the full path to the PHP CLI executable on your server and /full/path/to/arp is the full path to the AutoRank Pro installation
-on your server.
+on your server.  Run it from the directory where ToplistX is installed.  Without --confirm the script only shows how to use it.
 
 <br />
 <br />
@@ -126,19 +124,14 @@ configured for.  The ToplistX installation should not point to the same Banner U
 
 <br /><br />
 
-<li> Once ToplistX is installed and has had it's initial settings configured through the General Settings interface, upload the arp-convert.php file
-from the utilities directory of the ToplistX distribution to the admin directory of your ToplistX installation on your server.
+<li> Once ToplistX is installed and has had it's initial settings configured through the General Settings interface, log in to your server through SSH
+and change to the directory where ToplistX is installed.
 
 <br /><br />
 
-<li> Point your web browser to the arp-convert.php script that you uploaded to the admin directory of your ToplistX installation.  This will load a
-page where you will need to enter the full directory path to the location of the AutoRank Pro installation on your server.  This should point to
-the directory where the arp.pl and common.pl files are located.
-
-<br /><br />
-
-<li> Once you have filled in the directory path to your AutoRank Pro installation, you can press the Convert Data button.  You will be asked to confirm
-that you do want to convert this data.
+<li> Run the conversion script with the full directory path to the location of the AutoRank Pro installation on your server (the directory where the
+arp.pl file is located), as shown in the Running From The Command Line section above.  The --confirm option confirms that you do want to replace the
+ToplistX data with the converted data.
 
 <br /><br />
 
@@ -149,13 +142,11 @@ the correct version of AutoRank Pro installed.  If any errors are encountered, i
 
 <li> If all of the pre-conversion tests pass, the script will begin converting your AutoRank Pro data.  The conversion process can take anywhere from a few
 seconds to several minutes depending on the size of your member database.  During the conversion process, the script will output some text to let you know what
-it is doing.  Don't be alarmed if you don't see any text, as some web servers will wait for the script to complete before outputting the information it is generating.
-You can also check the convert.log file which will be located in the data directory of your ToplistX installation.
+it is doing.  You can also check the convert.log file which will be located in the data directory of your ToplistX installation.
 
 <br /><br />
 
-<li> When the conversion process is complete you will see a message that says "Data conversion complete!" (check the convert.log file in the data directory of your
-ToplistX installation if you don't get output in your browser).  You can login to your ToplistX control panel to check
+<li> When the conversion process is complete you will see a message that says "Data conversion complete!".  You can login to your ToplistX control panel to check
 that all of the data has been properly imported.
 
 <br /><br />

@@ -42,11 +42,70 @@ if( file_exists("{$GLOBALS['BASE_DIR']}/includes/language.php") )
 }
 
 
-// Load variables
+// Load variables, then fill in any missing settings
 if( file_exists("{$GLOBALS['BASE_DIR']}/includes/config.php") )
 {
     require_once("{$GLOBALS['BASE_DIR']}/includes/config.php");
 }
+$C = array_merge(ConfigDefaults(), (isset($C) && is_array($C)) ? $C : array());
+
+// Defaults for settings that do not depend on the server.  They fill in anything
+// missing from includes/config.php, such as settings added since it was saved.
+function ConfigDefaults()
+{
+    return array('from_email_name' => 'ToplistX',
+                 'email_type' => 0, // MT_PHP, defined further down
+                 'mailer' => '/usr/sbin/sendmail',
+                 'date_format' => 'm-d-Y',
+                 'time_format' => 'h:i:s',
+                 'dec_point' => '.',
+                 'thousands_sep' => ',',
+                 'timezone' => 0,
+                 'using_cron' => 0,
+                 'cron_rebuilds' => 0,
+                 'redirect_code' => 301,
+                 'tracking_mode' => 'embedded',
+                 'max_rating' => 5,
+                 'min_comment_length' => 10,
+                 'max_comment_length' => 500,
+                 'comment_interval' => 120,
+                 'review_comments' => 0,
+                 'accounts_status' => 'open',
+                 'review_new_accounts' => 0,
+                 'review_edited_accounts' => 0,
+                 'signed_out_urls' => 0,
+                 'confirm_accounts' => 0,
+                 'email_new_accounts' => 0,
+                 'min_title_length' => 10,
+                 'max_title_length' => 100,
+                 'min_desc_length' => 10,
+                 'max_desc_length' => 500,
+                 'allow_keywords' => 1,
+                 'max_keywords' => 8,
+                 'return_percent' => 1.0,
+                 'banner_max_width' => 468,
+                 'banner_max_height' => 60,
+                 'banner_max_bytes' => 20480,
+                 'banner_force_size' => 0,
+                 'download_banners' => 0,
+                 'host_banners' => 0,
+                 'allow_redirect' => 0,
+                 'font_dir' => "{$GLOBALS['BASE_DIR']}/fonts",
+                 'min_code_length' => 4,
+                 'max_code_length' => 6,
+                 'use_words' => 0,
+                 'account_add_captcha' => 0,
+                 'rate_captcha' => 0,
+                 'page_permissions' => '666',
+                 'confirm_approve_process' => 1,
+                 'confirm_account_delete' => 1,
+                 'confirm_account_lock' => 1,
+                 'confirm_edit_process' => 1,
+                 'rebuild_interval' => 3600,
+                 'ranking_images' => 10,
+                 'ranking_images_extension' => 'png');
+}
+
 
 
 // Statuses
@@ -749,6 +808,30 @@ function OutUrlSignature($url)
     return substr(hash_hmac('sha256', (string)$url, 'toplistx-out|' . ($C['secret_key'] ?? '')), 0, 32);
 }
 
+// The tlxreferrer cookie names the account that sent the visitor, and out.php
+// credits clicks to it. in.php signs it with the secret key (see
+// in_referrer_signature() in in.php, which must match) so a visitor cannot name
+// any account they like.
+function ReferrerCookieSignature($username)
+{
+    global $C;
+
+    return substr(hash_hmac('sha256', (string)$username, 'toplistx-referrer|' . ($C['secret_key'] ?? '')), 0, 32);
+}
+
+// The account named by a correctly signed tlxreferrer cookie, or null
+function ReferrerCookieAccount()
+{
+    $value = $_COOKIE['tlxreferrer'] ?? null;
+
+    if( !is_string($value) || !preg_match('~^([^.]+)\.([0-9a-f]{32})$~', $value, $matches) )
+    {
+        return null;
+    }
+
+    return hash_equals(ReferrerCookieSignature($matches[1]), $matches[2]) ? $matches[1] : null;
+}
+
 // The skim destination from out.php's u= (and us=), or null to use the normal destination.
 // u must be an http(s) URL; with "signed out URLs" on, it must also carry a valid us=.
 function OutSkimUrl()
@@ -1364,22 +1447,23 @@ function VerifyCaptcha(&$v, $cookie = 'toplistxcaptcha')
 {
     global $DB, $L, $C;
 
-    if( !isset($_COOKIE[$cookie]) )
+    if( !isset($_COOKIE[$cookie]) || !is_string($_COOKIE[$cookie]) || $_COOKIE[$cookie] === '' )
     {
         $v->SetError($L['COOKIES_REQUIRED']);
     }
     else
     {
         $captcha = $DB->Row('SELECT * FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
+        $answer = Request('captcha', '');
 
-        if( strtoupper($captcha['code']) != strtoupper(Request('captcha', '')) )
+        // Each code can be tried once, right or wrong; a new image gives a new code
+        $DB->Update('DELETE FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
+        setcookie($cookie, '', time() - 3600, '/', $C['cookie_domain']);
+
+        if( !is_array($captcha) || !is_string($captcha['code'] ?? null) || $captcha['code'] === '' || !is_string($answer) ||
+            !hash_equals(strtoupper($captcha['code']), strtoupper($answer)) )
         {
             $v->SetError($L['INVALID_CODE']);
-        }
-        else
-        {
-            $DB->Update('DELETE FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
-            setcookie($cookie, '', time() - 3600, '/', $C['cookie_domain']);
         }
     }
 }

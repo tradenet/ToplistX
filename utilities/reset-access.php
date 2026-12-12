@@ -13,117 +13,64 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-if( !is_file('scanner.php') )
+// Restore the "administrator" control panel account with a new random password
+// and clear the failed-login counters. Command line only:
+//     php utilities/reset-access.php --confirm
+
+if( PHP_SAPI !== 'cli' )
 {
-    echo "This file must be located in the admin directory of your ToplistX installation";
+    http_response_code(404);
     exit;
 }
+
+if( !in_array('--confirm', $argv ?? array(), true) )
+{
+    fwrite(STDERR, "This replaces the ToplistX \"administrator\" control panel account with a new password.\n" .
+                   "Run it again with --confirm to go ahead:\n" .
+                   "    php " . ($argv[0] ?? 'utilities/reset-access.php') . " --confirm\n");
+    exit(1);
+}
+
+$_SERVER += array('HTTP_HOST' => 'localhost', 'REQUEST_URI' => '/admin/', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_USER_AGENT' => 'cli', 'REQUEST_METHOD' => 'GET');
+chdir(dirname(__DIR__) . '/admin');
 
 define('ToplistX', TRUE);
 
 require_once('../includes/common.php');
 require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
-require_once("{$GLOBALS['BASE_DIR']}/includes/template.class.php");
-require_once("{$GLOBALS['BASE_DIR']}/includes/compiler.class.php");
 require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
-
-SetupRequest();
 
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
 $DB->Connect();
 
-function ResetPassword()
-{
-    global $template, $DB;
+$password = RandomPassword();
+$domain = preg_replace('~^www\.~', '', parse_url($C['install_url'] ?? '', PHP_URL_HOST) ?: 'localhost');
 
-    $t = new Template();
-
-    // Form submitted
-    if( $_SERVER['REQUEST_METHOD'] == 'POST' )
-    {
-        $password = RandomPassword();
-        $domain = preg_replace('~^www\.~', '', $_SERVER['HTTP_HOST']);
-
-        $t->assign('password', $password);
-        $t->assign('control_panel', "http://{$_SERVER['HTTP_HOST']}" . dirname($_SERVER['REQUEST_URI']) . "/index.php");
-
-        EnsurePasswordColumns();
-        $DB->Update('DELETE FROM `tlx_administrators` WHERE `username`=?', array('administrator'));
-        $DB->Update('INSERT INTO `tlx_administrators` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                    array('administrator',
-                          PasswordHash($password),
-                          null,
-                          0,
-                          'Administrator',
-                          "webmaster@$domain",
-                          'administrator',
-                          null,
-                          null,
-                          null,
-                          null,
-                          0,
-                          0));
-
-        $DB->Disconnect();
-        $t->assign('mode', 'confirmed');
-    }
-    else
-    {
-
-        $t->assign('mode', 'confirm');
-    }
-
-    echo $t->parse($template);
-}
-
-
-$template = <<<TEMPLATE
-{php}
-require_once("includes/header.php");
-{/php}
-
-<div id="main-content">
-  <div id="centered-content" style="width: 800px;">
-      <div class="heading">
-      Reset ToplistX Control Panel Access
-      </div>
-
-    {if \$mode == 'confirm'}
-      <form action="reset-access.php" method="POST">
-      <div class="margin-bottom margin-top">
-        Pressing the button below will restore the default control panel administrator account.
-
-        <br />
-        <br />
-
-        <div style="text-align: center">
-        <button type="submit">Reset Access</button>
-        </div>
-      </div>
-      </form>
-    {else}
-      <div class="notice margin-bottom margin-top">
-        The default control panel administrator account has been restored. Use the information below to login to the control panel.
-      </div>
-
-      <div class="warn margin-bottom margin-top">
-        Be sure to remove this file from your server after you write down your username and password
-      </div>
-
-      <b>Control Panel URL:</b> <a href="{\$control_panel}">{\$control_panel}</a><br />
-      <b>Username:</b> administrator<br />
-      <b>Password:</b> {\$password|htmlspecialchars}
-    {/if}
-  </div>
-</div>
-
-
-</body>
-</html>
-TEMPLATE;
-
-ResetPassword();
-
+EnsurePasswordColumns();
+$DB->Update('DELETE FROM `tlx_administrators` WHERE `username`=?', array('administrator'));
+$DB->Update('INSERT INTO `tlx_administrators` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            array('administrator',
+                  PasswordHash($password),
+                  null,
+                  0,
+                  'Administrator',
+                  "webmaster@$domain",
+                  'administrator',
+                  null,
+                  null,
+                  null,
+                  null,
+                  0,
+                  0));
 $DB->Disconnect();
 
+foreach( glob("{$GLOBALS['BASE_DIR']}/data/login_failures/*") ?: array() as $file )
+{
+    @unlink($file);
+}
+
+echo "The ToplistX control panel administrator account has been restored.\n\n" .
+     "Username: administrator\n" .
+     "Password: $password\n";
+exit(0);
 ?>

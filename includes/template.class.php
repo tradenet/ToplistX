@@ -280,7 +280,7 @@ function tnumber_format($number)
 {
     global $C;
     
-    return number_format($number, 0, $C['dec_point'], $C['thousands_sep']);
+    return number_format((float)$number, 0, $C['dec_point'], $C['thousands_sep']);
 }
 
 function tsprintf()

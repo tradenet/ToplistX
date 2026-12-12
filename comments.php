@@ -27,12 +27,15 @@ $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_nam
 $DB->Connect();
 
 
+$_REQUEST['id'] = (isset($_REQUEST['id']) && is_string($_REQUEST['id'])) ? $_REQUEST['id'] : '';
 $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_REQUEST['id']));
 
 if( $account )
 {
-    $page = isset($_REQUEST['p']) ? $_REQUEST['p'] : 1;
-    $per_page = isset($_REQUEST['pp']) ? $_REQUEST['pp'] : 20;
+    // Page number and comments per page: whole numbers, 1 to 100 per page
+    $page = (isset($_REQUEST['p']) && is_string($_REQUEST['p']) && ctype_digit($_REQUEST['p'])) ? max(1, (int)$_REQUEST['p']) : 1;
+    $per_page = (isset($_REQUEST['pp']) && is_string($_REQUEST['pp']) && ctype_digit($_REQUEST['pp'])) ? min(100, max(1, (int)$_REQUEST['pp'])) : 20;
+    $comments = array();
 
     $result = $DB->QueryWithPagination('SELECT * FROM `tlx_account_comments` WHERE `status`=? AND `username`=? ORDER BY `date_submitted` DESC', array('approved', $_REQUEST['id']), $page, $per_page);
 

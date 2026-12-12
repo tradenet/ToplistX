@@ -34,7 +34,7 @@ when you will.  Each of the available utility scripts are described in this docu
 <br />
 
 <div class="note">
-Be sure to remove this file from your server after you are done using it!
+This script runs only from the command line of your server (through SSH).  It does nothing when opened in a browser.
 </div>
 
 <br />
@@ -45,8 +45,18 @@ to change your MySQL password, you can use this utility script to update your To
 <br />
 <br />
 
-To use this script, upload it to the admin directory of your ToplistX installation and then access it through your browser.  You will then be able to enter your updated
-MySQL database information.  Press the Submit button to save the new MySQL database information.
+To use this script, run it from the directory where ToplistX is installed:
+
+<br />
+<br />
+
+php utilities/mysql-change.php --host=localhost --user=USERNAME --database=DATABASE
+
+<br />
+<br />
+
+It asks for the MySQL password, tests the new information and saves it only if the connection works.  If you are changing the database name, copy the tables
+from the old database to the new database first.
 
 <br />
 <br />
@@ -57,14 +67,23 @@ MySQL database information.  Press the Submit button to save the new MySQL datab
 <br />
 
 <div class="note">
-Be sure to remove this file from your server after you are done using it!
+This script runs only from the command line of your server (through SSH).  It does nothing when opened in a browser.
 </div>
 
 <br />
 
-This utility script can be used to reset your ToplistX control panel access if you have lost your username and password.  To use this script, upload it to the admin directory
-of your ToplistX installation and then access it through your browser.  Simply press the Reset Access button which will create a new default administrator account and display
-the username and password you can use to login to the control panel.
+This utility script can be used to reset your ToplistX control panel access if you have lost your username and password.  To use this script, run it from
+the directory where ToplistX is installed:
+
+<br />
+<br />
+
+php utilities/reset-access.php --confirm
+
+<br />
+<br />
+
+It creates a new default administrator account and displays the username and password you can use to login to the control panel.
 
 
 <br />
@@ -76,7 +95,7 @@ the username and password you can use to login to the control panel.
 <br />
 
 <div class="note">
-Be sure to remove this file from your server after you are done using it!
+This script runs only from the command line of your server (through SSH).  It does nothing when opened in a browser.
 </div>
 
 <br />
@@ -87,8 +106,17 @@ accumulated, so this script should only be used if you want to start again with 
 <br />
 <br />
 
-To use this script, upload it to the admin directory of your ToplistX installation and then access it through your browser.  Simply press the Reset ToplistX Installation button which will
-reset your installation.
+To use this script, run it from the directory where ToplistX is installed:
+
+<br />
+<br />
+
+php utilities/reset-install.php --confirm
+
+<br />
+<br />
+
+Without --confirm the script only explains what it would do.
 
 <br />
 <br />
