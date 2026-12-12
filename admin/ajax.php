@@ -664,7 +664,7 @@ function AccountItemCallback(&$item)
     }
     else if( is_numeric($item['sorter']) )
     {
-        $item['sorter'] = number_format($item['sorter'], 0, $C['dec_point'], $C['thousands_sep']);
+        $item['sorter'] = number_format((float)$item['sorter'], 0, $C['dec_point'], $C['thousands_sep']);
     }    
     
     $icons = array();

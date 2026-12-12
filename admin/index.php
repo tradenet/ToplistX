@@ -281,7 +281,7 @@ function tlxAccountAdd()
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
     $v->Register($_REQUEST['username'], V_LENGTH, 'The account username must be between 4 and 32 characters', '4,32');
@@ -425,7 +425,7 @@ function tlxAccountEdit()
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
     $v->Register($_REQUEST['email'], V_EMAIL, 'The E-mail Address is not properly formatted');

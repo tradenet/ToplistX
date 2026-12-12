@@ -248,6 +248,20 @@ class DB
         return $this->handle->real_escape_string($string);
     }
 
+    // Runs SQL as given, without binding.  Only for the built-in backup and restore,
+    // which read whole tables and replay statements from a backup file.
+    public function RawQuery(string $sql, bool $unbuffered = false): mysqli_result|bool
+    {
+        try
+        {
+            return $this->handle->query($sql, $unbuffered ? MYSQLI_USE_RESULT : MYSQLI_STORE_RESULT);
+        }
+        catch( mysqli_sql_exception $e )
+        {
+            return false;
+        }
+    }
+
     public function GetTables(): array
     {
         $tables = [];

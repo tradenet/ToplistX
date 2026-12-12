@@ -555,10 +555,18 @@ function tlxAccountAdd()
     if( !isset($_REQUEST['site_url']) ) $_REQUEST['site_url'] = '';
     if( !isset($_REQUEST['title']) ) $_REQUEST['title'] = '';
     if( !isset($_REQUEST['description']) ) $_REQUEST['description'] = '';
+    $_REQUEST['banner_width'] = (int)($_REQUEST['banner_width'] ?? 0);
+    $_REQUEST['banner_height'] = (int)($_REQUEST['banner_height'] ?? 0);
+
+    // Text fields must be strings; a field sent as an array is treated as empty
+    foreach( array('keywords', 'banner_url', 'confirm_password', 'category_id', 'username', 'password', 'email', 'site_url', 'title', 'description') as $field )
+    {
+        if( !is_string($_REQUEST[$field]) ) $_REQUEST[$field] = '';
+    }
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
 

@@ -42,11 +42,70 @@ if( file_exists("{$GLOBALS['BASE_DIR']}/includes/language.php") )
 }
 
 
-// Load variables
+// Load variables, then fill in any missing settings
 if( file_exists("{$GLOBALS['BASE_DIR']}/includes/config.php") )
 {
     require_once("{$GLOBALS['BASE_DIR']}/includes/config.php");
 }
+$C = array_merge(ConfigDefaults(), (isset($C) && is_array($C)) ? $C : array());
+
+// Defaults for settings that do not depend on the server.  They fill in anything
+// missing from includes/config.php, such as settings added since it was saved.
+function ConfigDefaults()
+{
+    return array('from_email_name' => 'ToplistX',
+                 'email_type' => 0, // MT_PHP, defined further down
+                 'mailer' => '/usr/sbin/sendmail',
+                 'date_format' => 'm-d-Y',
+                 'time_format' => 'h:i:s',
+                 'dec_point' => '.',
+                 'thousands_sep' => ',',
+                 'timezone' => 0,
+                 'using_cron' => 0,
+                 'cron_rebuilds' => 0,
+                 'redirect_code' => 301,
+                 'tracking_mode' => 'embedded',
+                 'max_rating' => 5,
+                 'min_comment_length' => 10,
+                 'max_comment_length' => 500,
+                 'comment_interval' => 120,
+                 'review_comments' => 0,
+                 'accounts_status' => 'open',
+                 'review_new_accounts' => 0,
+                 'review_edited_accounts' => 0,
+                 'signed_out_urls' => 0,
+                 'confirm_accounts' => 0,
+                 'email_new_accounts' => 0,
+                 'min_title_length' => 10,
+                 'max_title_length' => 100,
+                 'min_desc_length' => 10,
+                 'max_desc_length' => 500,
+                 'allow_keywords' => 1,
+                 'max_keywords' => 8,
+                 'return_percent' => 1.0,
+                 'banner_max_width' => 468,
+                 'banner_max_height' => 60,
+                 'banner_max_bytes' => 20480,
+                 'banner_force_size' => 0,
+                 'download_banners' => 0,
+                 'host_banners' => 0,
+                 'allow_redirect' => 0,
+                 'font_dir' => "{$GLOBALS['BASE_DIR']}/fonts",
+                 'min_code_length' => 4,
+                 'max_code_length' => 6,
+                 'use_words' => 0,
+                 'account_add_captcha' => 0,
+                 'rate_captcha' => 0,
+                 'page_permissions' => '666',
+                 'confirm_approve_process' => 1,
+                 'confirm_account_delete' => 1,
+                 'confirm_account_lock' => 1,
+                 'confirm_edit_process' => 1,
+                 'rebuild_interval' => 3600,
+                 'ranking_images' => 10,
+                 'ranking_images_extension' => 'png');
+}
+
 
 
 // Statuses

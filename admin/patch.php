@@ -46,14 +46,14 @@ $tables = $DB->GetTables();
 // Create the tlx_account_ranks table
 if( !isset($tables['tlx_account_ranks']) )
 {
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_ranks` ( {$table_defs['tlx_account_ranks']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_ranks` ( {$table_defs['tlx_account_ranks']} ) ENGINE=MyISAM");
 }
 
 
 // Create the tlx_account_ranks table
 if( !isset($tables['tlx_account_category_ranks']) )
 {
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_category_ranks` ( {$table_defs['tlx_account_category_ranks']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_account_category_ranks` ( {$table_defs['tlx_account_category_ranks']} ) ENGINE=MyISAM");
 }
 
 
@@ -77,7 +77,7 @@ $columns = $DB->GetColumns('tlx_ip_log_ratings', TRUE);
 if( !isset($columns['last_rating']) )
 {
     $DB->Update('DROP TABLE `tlx_ip_log_ratings`');
-    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_ip_log_ratings` ( {$table_defs['tlx_ip_log_ratings']} ) TYPE=MyISAM");
+    $DB->Update("CREATE TABLE IF NOT EXISTS `tlx_ip_log_ratings` ( {$table_defs['tlx_ip_log_ratings']} ) ENGINE=MyISAM");
 }
 
 

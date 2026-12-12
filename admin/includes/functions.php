@@ -409,13 +409,16 @@ function DoBackup($filename, &$tables)
             fwrite($fd, "LOCK TABLES `$table` WRITE;\n");
             fwrite($fd, "ALTER TABLE `$table` DISABLE KEYS;\n");
 
-            $result = mysql_unbuffered_query("SELECT * FROM `$table`", $DB->handle);        
-            while( $row = mysql_fetch_row($result) )
+            $result = $DB->RawQuery("SELECT * FROM `$table`", TRUE);
+            if( $result instanceof mysqli_result )
             {
-                $row = array_map('PrepareRow', $row);
-                fwrite($fd, "INSERT INTO `$table` VALUES (" . join(",", $row) . ");\n");
-            }        
-            $DB->Free($result);
+                while( $row = $result->fetch_row() )
+                {
+                    $row = array_map('PrepareRow', $row);
+                    fwrite($fd, "INSERT INTO `$table` VALUES (" . join(",", $row) . ");\n");
+                }
+                $result->free();
+            }
             
             fwrite($fd, "UNLOCK TABLES;\n");
             fwrite($fd, "ALTER TABLE `$table` ENABLE KEYS;\n");
@@ -429,13 +432,13 @@ function PrepareRow($field)
 {
     global $DB;
     
-    if( $field == NULL )
+    if( $field === NULL )
     {
         return 'NULL';
     }
     else
     {
-        return "'" . mysql_real_escape_string($field, $DB->handle) . "'";
+        return "'" . $DB->Escape((string)$field) . "'";
     }
 }
 
@@ -469,7 +472,7 @@ function DoRestore($filename)
             
             $buffer .= $line;
 
-            mysql_query($buffer, $DB->handle);
+            $DB->RawQuery($buffer);
             
             $buffer = '';
         }
