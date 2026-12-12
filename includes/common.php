@@ -729,6 +729,18 @@ function UnsetArray(&$array)
     $array = array();
 }
 
+// Escape text for HTML (and for attributes, with either quote)
+function h($string)
+{
+    return htmlspecialchars((string)$string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// Escape text for a single-quoted JavaScript string inside an HTML attribute
+function hjs($string)
+{
+    return h(addslashes((string)$string));
+}
+
 function ArrayHSC(&$array)
 {
     if( !is_array($array) )

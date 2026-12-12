@@ -52,7 +52,7 @@ include_once('includes/header.php');
           </td>
           <td>
             <?php
-            echo GetIpFromUrl($http->end_url);
+            echo h(GetIpFromUrl($http->end_url));
             ?>
           </td>
         </tr>

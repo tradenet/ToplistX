@@ -206,7 +206,12 @@ body, html {
     <?php if( $referrer['referrer'] == '-' ): ?>
     No Referrer
     <?php else: ?>
-    <a href="<?php echo $referrer['referrer']; ?>" target="_blank"><?php echo $referrer['referrer']; ?></a>
+    <?php // Values were escaped by ArrayHSC() above; only web addresses become links ?>
+    <?php if( preg_match('~^https?://~i', $referrer['referrer']) ): ?>
+    <a href="<?php echo $referrer['referrer']; ?>" target="_blank" rel="noreferrer"><?php echo $referrer['referrer']; ?></a>
+    <?php else: ?>
+    <?php echo $referrer['referrer']; ?>
+    <?php endif; ?>
     <?php endif; ?>
     </div>
     <?php

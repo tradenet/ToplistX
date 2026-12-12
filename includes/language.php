@@ -20,6 +20,7 @@ $GLOBALS['L']['INVALID_EMAIL'] = 'The e-mail address you entered is not properly
 $GLOBALS['L']['INVALID_URL'] = 'The %s you entered is not properly formatted';
 $GLOBALS['L']['KEYWORDS'] = 'Keywords';
 $GLOBALS['L']['NAME'] = 'Name/Nickname';
+$GLOBALS['L']['NAME_LENGTH'] = 'Your name must be 100 characters or less';
 $GLOBALS['L']['DESCRIPTION'] = 'Description';
 $GLOBALS['L']['REPORT'] = 'Report reason';
 $GLOBALS['L']['EMAIL'] = 'E-mail Address';
