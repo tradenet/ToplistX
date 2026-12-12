@@ -485,14 +485,12 @@ function tlxAccountSearch()
     $GLOBALS['_categories_'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', [], 'category_id');
     $GLOBALS['_rejects_'] =& $DB->FetchAll('SELECT * FROM `tlx_rejections` ORDER BY `identifier`', [], 'email_id');
     $out =& GenericSearch('tlx_accounts', 'accounts-search-tr.php', 'AccountSearchSelect', 'AccountItemCallback');
-    $out['html'] = str_replace(array('&quot;', '&#039;'), array('"', "'"), $out['html']);
-    $out['pagelinks'] = str_replace(array('&quot;', '&#039;'), array('"', "'"), $out['pagelinks']);
-    
-    if( extension_loaded('zlib') && !ini_get('zlib.output_compression') )
+    // Compressed only for clients that accept gzip, as a real gzip stream
+    if( extension_loaded('zlib') && !ini_get('zlib.output_compression') && preg_match('~\bgzip\b~i', $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '') )
     {
         header('Content-Encoding: gzip');
-        print("\x1f\x8b\x08\x00\x00\x00\x00\x00");
-        echo gzcompress($json->encode($out), 9);
+        header('Vary: Accept-Encoding');
+        echo gzencode($json->encode($out), 9);
     }
     else
     {

@@ -1514,7 +1514,8 @@ function IsValidHostname($host)
 // An http or https URL with a plain host name, and no spaces or control characters
 function IsValidHttpUrl($url)
 {
-    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f]~', $url) )
+    // No whitespace, control characters, or characters that end an HTML attribute or tag
+    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f"<>\\\\`]~', $url) )
     {
         return FALSE;
     }
