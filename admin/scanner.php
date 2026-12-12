@@ -259,7 +259,7 @@ function ProcessAccount(&$account, &$exception)
     $reasons =  array('connect' => "Connection error: {$account['http']->errstr}",
                       'forward' => "Redirecting URL: {$account['http']->response_headers['status']}",
                       'broken' => "Broken URL: {$account['http']->response_headers['status']}",                    
-                      'blacklist' => "Blacklisted data: " . htmlspecialchars($account['blacklist_item']));
+                      'blacklist' => "Blacklisted data: " . $account['blacklist_item']);
 
 
     // Determine the most strict penalty based on the infractions that were found

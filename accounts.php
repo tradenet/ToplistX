@@ -73,16 +73,19 @@ function tlxAccountLogout()
 {
     global $C, $DB, $L, $t;
 
-    if( isset($_COOKIE['toplistxaccount']) )
+    if( isset($_COOKIE['toplistxaccount']) && is_string($_COOKIE['toplistxaccount']) )
     {
         parse_str($_COOKIE['toplistxaccount'], $cookie);
 
-        $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=? AND `session`=?',
-                    array($cookie['username'],
-                          $cookie['session']));
+        if( is_string($cookie['username'] ?? null) && is_string($cookie['session'] ?? null) )
+        {
+            $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=? AND `session`=?',
+                        array($cookie['username'],
+                              sha1($cookie['session'])));
+        }
     }
 
-    setcookie('toplistxaccount', '', time() - 3600, '/', $C['cookie_domain']);
+    SetSecureCookie('toplistxaccount', '', time() - 3600, '/', $C['cookie_domain']);
 
     $t->assign('logged_out', TRUE);
 
@@ -98,7 +101,8 @@ function tlxShAccountLogin($errors = null)
         $t->assign('logged_out', FALSE);
     }
     
-    if( !isset($_REQUEST['login_username']) )
+    // The login form shows the username again; it must be a plain string
+    if( !isset($_REQUEST['login_username']) || !is_string($_REQUEST['login_username']) )
     {
         $_REQUEST['login_username'] = '';
     }
@@ -196,11 +200,16 @@ function tlxAccountEdit()
     if( !isset($_REQUEST['confirm_password']) ) $_REQUEST['confirm_password'] = '';
     if( !isset($_REQUEST['html']) ) $_REQUEST['html'] = '';
     if( !isset($_REQUEST['headers']) ) $_REQUEST['headers'] = '';
-    if( !isset($_REQUEST['banner_url_local']) ) $_REQUEST['banner_url_local'] = '';
+    if( !isset($_REQUEST['category_id']) ) $_REQUEST['category_id'] = $account['category_id'];
+    $_REQUEST['banner_width'] = (int)($_REQUEST['banner_width'] ?? 0);
+    $_REQUEST['banner_height'] = (int)($_REQUEST['banner_height'] ?? 0);
+
+    // The hosted banner copy is decided here, never by the form
+    $_REQUEST['banner_url_local'] = ($_REQUEST['banner_url'] == $account['banner_url'] ? $account['banner_url_local'] : '');
 
     // Get domain
     $parsed_url = parse_url($_REQUEST['site_url']);
-    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host']);
+    $_REQUEST['domain'] = preg_replace('~^www\.~', '', $parsed_url['host'] ?? '');
 
     $v = new Validator();
 
@@ -241,7 +250,8 @@ function tlxAccountEdit()
         $v->Register($_REQUEST['new_password'], V_NOT_EQUALS, $L['USERNAME_IS_PASSWORD'], $account['username']);
         $v->Register($_REQUEST['new_password'], V_EQUALS, $L['PASSWORDS_DONT_MATCH'], $_REQUEST['confirm_password']);
 
-        $_REQUEST['password'] = sha1($_REQUEST['new_password']);
+        EnsurePasswordColumns();
+        $_REQUEST['password'] = PasswordHash($_REQUEST['new_password']);
     }
     else
     {
@@ -316,14 +326,15 @@ function tlxAccountEdit()
 
     // Download banner to check size
     $banner_file = null;
+    $banner_pending = null;
     if( $_REQUEST['banner_url'] != $account['banner_url'] && !IsEmptyString($_REQUEST['banner_url']) && ($C['download_banners'] || $C['host_banners']) )
     {
         $http = new Http();
 
         if( $http->Get($_REQUEST['banner_url'], TRUE, $_REQUEST['site_url']) )
         {
-            $unique_id = md5(uniqid(rand(), true));
-            $banner_file = SafeFilename("{$C['banner_dir']}/$unique_id.jpg", FALSE);
+            $unique_id = RandomToken(16);
+            $banner_file = SafeFilename("{$C['banner_dir']}/pending-$unique_id.jpg", FALSE);
             FileWrite($banner_file, $http->body);
 
             $banner_info = @getimagesize($banner_file);
@@ -348,7 +359,11 @@ function tlxAccountEdit()
 
                         if( $C['review_edited_accounts'] )
                         {
-                            $_REQUEST['banner_data'] = $http->body;
+                            // Kept under a random name until an administrator approves the edit
+                            $new_file = SafeFilename("{$C['banner_dir']}/pending-$unique_id.$banner_ext", FALSE);
+                            rename($banner_file, $new_file);
+                            $banner_file = $new_file;
+                            $banner_pending = basename($new_file);
                         }
                         else
                         {
@@ -408,18 +423,38 @@ function tlxAccountEdit()
     // Reviewing account edits
     if( $C['review_edited_accounts'] )
     {
-        unset($_REQUEST['html']);
-        unset($_REQUEST['headers']);
-        unset($_REQUEST['password']);
-        unset($_REQUEST['r']);
-        unset($_REQUEST['new_password']);
-        unset($_REQUEST['confirm_password']);
+        // Only the fields an account holder may change are kept for review
+        $edit_data = array();
+        foreach( AccountEditableColumns() as $name )
+        {
+            $edit_data[$name] = $_REQUEST[$name];
+        }
+        $edit_data['banner_pending'] = $banner_pending;
+
+        foreach( GetUserAccountFields() as $field )
+        {
+            if( $field['on_edit'] && $field['type'] != FT_CHECKBOX && isset($_REQUEST[$field['name']]) )
+            {
+                $edit_data[$field['name']] = $_REQUEST[$field['name']];
+            }
+            else if( $field['on_edit'] && $field['type'] == FT_CHECKBOX )
+            {
+                $edit_data[$field['name']] = $_REQUEST[$field['name']] ?? null;
+            }
+        }
+
+        // A pending banner from an earlier edit is replaced
+        $old = $account['edited'] ? @unserialize(base64_decode($account['edit_data']), array('allowed_classes' => FALSE)) : null;
+        if( is_array($old) && !empty($old['banner_pending']) && $old['banner_pending'] != $banner_pending && preg_match('~^pending-[a-f0-9]+\.(gif|jpg|png)$~', $old['banner_pending']) )
+        {
+            @unlink("{$C['banner_dir']}/{$old['banner_pending']}");
+        }
 
         $DB->Update('UPDATE `tlx_accounts` SET ' .
                     '`edited`=1, ' .
                     '`edit_data`=? ' .
                     'WHERE `username`=?',
-                    array(base64_encode(serialize($_REQUEST)),
+                    array(base64_encode(serialize($edit_data)),
                           $account['username']));
     }
 
@@ -454,8 +489,8 @@ function tlxAccountEdit()
                           $_REQUEST['category_id'],
                           $account['username']));
 
-        // Update user defined fields
-        UserDefinedUpdate('tlx_account_fields', 'tlx_account_field_defs', 'username', $account['username'], $_REQUEST);
+        // Update user defined fields that account holders may edit
+        UserDefinedUpdate('tlx_account_fields', 'tlx_account_field_defs', 'username', $account['username'], $_REQUEST, TRUE);
     }
 
     $t->assign_by_ref('account', $account);
@@ -512,7 +547,7 @@ function tlxAccountAdd()
     if( !isset($_REQUEST['confirm_password']) ) $_REQUEST['confirm_password'] = '';
     if( !isset($_REQUEST['html']) ) $_REQUEST['html'] = '';
     if( !isset($_REQUEST['headers']) ) $_REQUEST['headers'] = '';
-    if( !isset($_REQUEST['banner_url_local']) ) $_REQUEST['banner_url_local'] = '';
+    $_REQUEST['banner_url_local'] = ''; // set below only for a banner hosted here
     if( !isset($_REQUEST['category_id']) ) $_REQUEST['category_id'] = '';
     if( !isset($_REQUEST['username']) ) $_REQUEST['username'] = '';
     if( !isset($_REQUEST['password']) ) $_REQUEST['password'] = '';
@@ -732,7 +767,7 @@ function tlxAccountAdd()
     {
         $_REQUEST['status'] = STATUS_UNCONFIRMED;
         $email_template = 'email-account-confirm.tpl';
-        $confirm_id = md5(uniqid(rand(), true));
+        $confirm_id = RandomToken(16);
         $t->assign('confirm_url', "{$C['install_url']}/accounts.php?r=confirm&id=$confirm_id");
 
         $DB->Update('INSERT INTO `tlx_account_confirms` VALUES (?,?,?)',
@@ -748,6 +783,7 @@ function tlxAccountAdd()
 
 
     // Add account information
+    EnsurePasswordColumns();
     $DB->Update('INSERT INTO `tlx_accounts` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 array($_REQUEST['username'],
                       $_REQUEST['email'],
@@ -763,7 +799,7 @@ function tlxAccountAdd()
                       MYSQL_NOW,
                       ($_REQUEST['status'] == STATUS_ACTIVE ? MYSQL_NOW : null),
                       MYSQL_NOW,
-                      sha1($_REQUEST['password']),
+                      PasswordHash($_REQUEST['password']),
                       $C['return_percent'],
                       $_REQUEST['status'],
                       0,
@@ -911,7 +947,7 @@ function tlxPasswordReset($errors = null)
             {
                 $v->SetError($L['ACCOUNT_PENDING']);
             }
-            else if( $account['suspended'] )
+            else if( !empty($account['suspended']) )
             {
                 $v->SetError($L['ACCOUNT_SUSPENDED']);
             }
@@ -923,7 +959,7 @@ function tlxPasswordReset($errors = null)
         return $v->ValidationError('tlxShPasswordReset', TRUE);
     }
 
-    $confirm_id = md5(uniqid(rand(), TRUE));
+    $confirm_id = RandomToken(16);
 
     $DB->Update('DELETE FROM `tlx_account_confirms` WHERE `username`=?', array($account['username']));
     $DB->Update('INSERT INTO `tlx_account_confirms` VALUES (?,?,?)',
@@ -964,8 +1000,9 @@ function tlxPasswordResetConfirmed($errors = null)
         {
             $account['password'] = RandomPassword();
 
+            EnsurePasswordColumns();
             $DB->Update('UPDATE `tlx_accounts` SET `password`=? WHERE `username`=?',
-                        array(sha1($account['password']),
+                        array(PasswordHash($account['password']),
                               $account['username']));
 
             $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));

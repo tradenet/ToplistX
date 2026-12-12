@@ -346,7 +346,7 @@ function tlxAccountAdd()
                       $_REQUEST['date_added'],
                       ($_REQUEST['status'] == STATUS_ACTIVE ? MYSQL_NOW : null),
                       null,
-                      sha1($_REQUEST['password']),
+                      PasswordHash($_REQUEST['password']),
                       $_REQUEST['return_percent'],
                       $_REQUEST['status'],
                       intval($_REQUEST['locked']),
@@ -439,8 +439,9 @@ function tlxAccountEdit()
 
 
     // Setup account password, if changed
+    EnsurePasswordColumns();
     $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_REQUEST['username']));
-    $_REQUEST['password'] = IsEmptyString($_REQUEST['password']) ? $account['password'] : sha1($_REQUEST['password']);
+    $_REQUEST['password'] = IsEmptyString($_REQUEST['password']) ? $account['password'] : PasswordHash($_REQUEST['password']);
 
     // Handling of banner_url_local
     if( !empty($_REQUEST['download_banner']) )
@@ -1640,12 +1641,17 @@ function tlxDatabaseBackup()
     VerifyAdministrator();
     CheckAccessList();
 
-    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/{$_REQUEST['filename']}", FALSE);
+    // A random part in the name keeps backups from being guessed if data/ is reachable over the web
+    $requested = basename((string)$_REQUEST['filename']);
+    $extension = strtolower(pathinfo($requested, PATHINFO_EXTENSION));
+    $base = ($extension === '' ? $requested : substr($requested, 0, -strlen($extension) - 1));
+    $backup_name = $base . '-' . bin2hex(random_bytes(8)) . '.' . ($extension === '' ? 'txt' : $extension);
+    $filename = SafeFilename("{$GLOBALS['BASE_DIR']}/data/$backup_name", FALSE);
 
     $tables = array();
     IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
 
-    $GLOBALS['message'] = 'Database backup is in progress, allow a few minutes to complete before downloading the backup file';
+    $GLOBALS['message'] = 'Database backup to data/' . h($backup_name) . ' is in progress, allow a few minutes to complete before downloading the backup file';
 
     // Run mysqldump in the background
     if( $C['shell_exec'] && !empty($C['mysqldump']) )
@@ -1672,12 +1678,12 @@ function tlxDatabaseBackup()
     else
     {
         DoBackup($filename, $tables);
-        $GLOBALS['message'] = 'Database backup has been completed';
+        $GLOBALS['message'] = 'Database backup to data/' . h($backup_name) . ' has been completed';
     }
 
     StoreValue('last_backup', MYSQL_NOW);
 
-    @chmod($filename, 0666);
+    @chmod($filename, 0644);
 
     tlxShDatabaseTools();
 }
@@ -2409,9 +2415,10 @@ function tlxAdministratorAdd()
     $notifications = GenerateFlags($_REQUEST, '^e_');
 
     // Add account data to the database
+    EnsurePasswordColumns();
     $DB->Update('INSERT INTO `tlx_administrators` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 array($_REQUEST['username'],
-                      sha1($_REQUEST['password']),
+                      PasswordHash($_REQUEST['password']),
                       NULL,
                       NULL,
                       $_REQUEST['name'],
@@ -2458,7 +2465,8 @@ function tlxAdministratorEdit()
             $DB->Update('UPDATE `tlx_administrators` SET `session`=NULL,`session_start`=NULL WHERE `username`=?', array($_REQUEST['username']));
         }
 
-        $_REQUEST['password'] = sha1($_REQUEST['password']);
+        EnsurePasswordColumns();
+        $_REQUEST['password'] = PasswordHash($_REQUEST['password']);
     }
     else
     {
@@ -2664,7 +2672,7 @@ function tlxLogOut()
 
     $DB->Update('UPDATE `tlx_administrators` SET `session`=NULL,`session_start`=NULL WHERE `username`=?', array($_SERVER['REMOTE_USER']));
 
-    setcookie('toplistx', '', time()-3600);
+    SetAdminCookie('', time() - 3600);
     header('Expires: Mon, 26 Jul 1990 05:00:00 GMT');
     header('Last-Modified: ' . gmdate("D, d M Y H:i:s") . ' GMT');
     header('Cache-Control: no-cache, must-revalidate');

@@ -62,7 +62,7 @@ $verification->Create();
 
 
 // Insert code into database and set session cookie
-$session = sha1(uniqid(rand(), true));
+$session = RandomToken();
 setcookie($cookie, $session, time() + 86400, '/', $C['cookie_domain']);
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
 $DB->Connect();
@@ -181,7 +181,7 @@ class TTFVerificationCode
 
         if( $selected == null )
         {
-            $selected = $allowed_chars[array_rand($allowed_chars)];
+            $selected = $allowed_chars[random_int(0, count($allowed_chars) - 1)];
         }
 
         $angle = RandomAngle();
@@ -286,7 +286,7 @@ class VerificationCode
 
         if( $selected == null )
         {
-            $selected = $allowed_chars[array_rand($allowed_chars)];
+            $selected = $allowed_chars[random_int(0, count($allowed_chars) - 1)];
         }
 
         $this->code_as_string .= $selected;
@@ -365,7 +365,7 @@ function GenerateCode()
     if( $C['use_words'] )
     {
         $words = file("{$GLOBALS['BASE_DIR']}/includes/words");
-        $word = strtoupper(trim($words[array_rand($words)]));
+        $word = strtoupper(trim($words[random_int(0, count($words) - 1)]));
 
         for($i = 0; $i < strlen($word); $i++)
         {
@@ -374,7 +374,7 @@ function GenerateCode()
     }
     else
     {
-        $length = rand($C['min_code_length'], $C['max_code_length']);
+        $length = random_int((int)$C['min_code_length'], max((int)$C['min_code_length'], (int)$C['max_code_length']));
 
         for($i = 1; $i <= $length; $i++ )
         {

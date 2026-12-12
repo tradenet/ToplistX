@@ -13,7 +13,7 @@
 `date_added` DATETIME NOT NULL,
 `date_activated` DATETIME,
 `date_scanned` DATETIME,
-`password` CHAR(40),
+`password` VARCHAR(255),
 `return_percent` DECIMAL(4,2),
 `status` ENUM('unconfirmed','pending','active'),
 `locked` TINYINT NOT NULL,
@@ -284,7 +284,7 @@ INDEX(`session`)
 
 =>[tlx_administrators]
 `username` CHAR(32) NOT NULL PRIMARY KEY,
-`password` CHAR(40) NOT NULL,
+`password` VARCHAR(255) NOT NULL,
 `session` CHAR(40),
 `session_start` INT,
 `name` CHAR(80),

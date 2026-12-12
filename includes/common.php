@@ -560,22 +560,23 @@ function strtogmtime($string)
     }
 }
 
+// Random 12-character password of letters and at least two digits
 function RandomPassword()
 {
     $chars = array_merge(range('a', 'z'), range('A', 'Z'));
     $numbers = range(0, 9);
-    $number_locations = array(rand(0, 7), rand(0, 7));
+    $number_locations = array(random_int(0, 5), random_int(6, 11));
     $password = '';
 
-    for( $i = 0; $i < 8; $i++ )
+    for( $i = 0; $i < 12; $i++ )
     {
         if( in_array($i, $number_locations) )
         {
-            $password .= $numbers[array_rand($numbers)];
+            $password .= $numbers[random_int(0, count($numbers) - 1)];
         }
         else
         {
-            $password .= $chars[array_rand($chars)];
+            $password .= $chars[random_int(0, count($chars) - 1)];
         }
     }
 
@@ -649,7 +650,7 @@ function IsEmptyString(&$string)
     return FALSE;
 }
 
-function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data)
+function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data, $on_edit_only = FALSE)
 {
     global $DB;
 
@@ -659,6 +660,12 @@ function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data)
 
     foreach( $fields as $field )
     {
+        // Account holders may only change the fields offered on the edit form
+        if( $on_edit_only && empty($field['on_edit']) )
+        {
+            continue;
+        }
+
         // Handle unchecked checkboxes
         if( $field['type'] == FT_CHECKBOX && !isset($data[$field['name']]) )
         {
@@ -726,6 +733,18 @@ function TimeWithTz($timestamp = null)
 function UnsetArray(&$array)
 {
     $array = array();
+}
+
+// Escape text for HTML (and for attributes, with either quote)
+function h($string)
+{
+    return htmlspecialchars((string)$string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// Escape text for a single-quoted JavaScript string inside an HTML attribute
+function hjs($string)
+{
+    return h(addslashes((string)$string));
 }
 
 function ArrayHSC(&$array)
@@ -1041,8 +1060,11 @@ function SafeFilename($filename, $must_exist = TRUE)
 {
     global $L;
 
-    $unsafe_exts = array('php', 'php3', 'php4', 'php5', 'cgi', 'pl', 'exe', 'js');
+    // Only these kinds of files are ever read or written by name
+    $safe_exts = array('tpl', 'css', 'txt', 'sql', 'bak', 'ttf', 'gif', 'jpg', 'jpeg', 'png');
     $path_info = pathinfo($filename);
+    $basename = $path_info['basename'] ?? '';
+    $extension = strtolower($path_info['extension'] ?? '');
 
     if( $must_exist && !file_exists($filename) )
         trigger_error("{$L['NOT_A_FILE']}: $filename", E_USER_ERROR);
@@ -1050,13 +1072,20 @@ function SafeFilename($filename, $must_exist = TRUE)
     if( is_dir($filename) )
         trigger_error("{$L['NOT_A_FILE']}: $filename", E_USER_ERROR);
 
-    if( strstr($filename, '..') != FALSE || strstr($filename, '|') != FALSE || strstr($filename, ';') != FALSE)
-        trigger_error("{$L['UNSAFE_FILENAME']}: $file", E_USER_ERROR);
+    if( strstr($filename, '..') !== FALSE || strpbrk($filename, "|;\0\\") !== FALSE || $basename === '' || $basename[0] == '.' )
+        trigger_error("{$L['UNSAFE_FILENAME']}: $filename", E_USER_ERROR);
 
-    if( in_array($path_info['extension'], $unsafe_exts) )
+    if( !in_array($extension, $safe_exts) )
         trigger_error("{$L['UNSAFE_FILE_EXTENSION']}: $filename", E_USER_ERROR);
 
     return $filename;
+}
+
+// Account columns an account holder may change from the edit form
+function AccountEditableColumns()
+{
+    return array('email', 'site_url', 'domain', 'banner_url', 'banner_url_local', 'banner_height', 'banner_width',
+                 'title', 'description', 'keywords', 'category_id');
 }
 
 function FileReadLine($file)
@@ -1319,59 +1348,94 @@ function ValidAccountLogin()
 
     if( isset($_REQUEST['login_username']) && isset($_REQUEST['login_password']) )
     {
-        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=? AND `password`=?', array(Request('login_username', ''), sha1(Request('login_password', ''))));
+        $username = Request('login_username', '');
+        $password = Request('login_password', '');
 
-        if( $account )
+        if( LoginThrottled('account') )
         {
-            // Only allow active accounts to login
-            if( $account['status'] == STATUS_ACTIVE )
+            $error = $L['LOGIN_THROTTLED'] ?? 'Too many failed logins; please try again later';
+        }
+        else if( is_string($username) && is_string($password) )
+        {
+            EnsurePasswordColumns();
+
+            $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
+
+            if( $account && PasswordCheck($password, (string)$account['password'], $rehash) )
             {
-                // Setup the session
-                $session = sha1(uniqid(rand(), true) . Request('login_password', ''));
-                setcookie('toplistxaccount', 'username=' . urlencode(Request('login_username', '')) . '&session=' . $session, time() + 86400, '/', $C['cookie_domain']);
-                $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
-                $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
-                            array($account['username'],
-                                  $session,
-                                  time()));
+                LoginSucceeded('account');
 
-                // Get user defined fields and merge with default partner data
-                $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
-                $account = array_merge($account, $user_fields);
+                if( $rehash )
+                {
+                    $DB->Update('UPDATE `tlx_accounts` SET `password`=? WHERE `username`=?', array(PasswordHash($password), $account['username']));
+                }
 
-                return $account;
+                // Only allow active accounts to login
+                if( $account['status'] == STATUS_ACTIVE )
+                {
+                    // Setup the session; only a hash of the token is stored
+                    $session = RandomToken();
+                    SetSecureCookie('toplistxaccount', 'username=' . urlencode($account['username']) . '&session=' . $session, time() + ACCOUNT_SESSION_LENGTH, '/', $C['cookie_domain']);
+                    $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
+                    $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
+                                array($account['username'],
+                                      sha1($session),
+                                      time()));
+
+                    // Get user defined fields and merge with default partner data
+                    $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
+                    $account = array_merge($account, (array)$user_fields);
+
+                    return $account;
+                }
+                else
+                {
+                    $error = !empty($account['suspended']) ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                }
             }
             else
             {
-                $error = $account['suspended'] ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                LoginFailed('account');
             }
         }
     }
-    else if( isset($_COOKIE['toplistxaccount']) )
+    else if( isset($_COOKIE['toplistxaccount']) && is_string($_COOKIE['toplistxaccount']) )
     {
         parse_str($_COOKIE['toplistxaccount'], $cookie);
 
-        $session = $DB->Row('SELECT * FROM `tlx_account_logins` WHERE `username`=? AND `session`=?', array($cookie['username'], $cookie['session']));
+        $username = $cookie['username'] ?? '';
+        $token = $cookie['session'] ?? '';
+        $session = null;
 
-        if( $session )
+        if( is_string($username) && is_string($token) && $username !== '' && $token !== '' )
+        {
+            $session = $DB->Row('SELECT * FROM `tlx_account_logins` WHERE `username`=?', array($username));
+        }
+
+        if( $session && !empty($session['session']) && hash_equals((string)$session['session'], sha1($token)) && $session['session_start'] >= time() - ACCOUNT_SESSION_LENGTH )
         {
             $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($session['username']));
 
-            if( $account['status'] == STATUS_ACTIVE )
+            if( $account && $account['status'] == STATUS_ACTIVE )
             {
                 // Get user defined fields and merge with default partner data
                 $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
-                $account = array_merge($account, $user_fields);
+                $account = array_merge($account, (array)$user_fields);
 
                 return $account;
             }
             else
             {
-                $error = $account['suspended'] ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
+                $error = !empty($account['suspended']) ? $L['ACCOUNT_SUSPENDED'] : $L['ACCOUNT_PENDING'];
             }
         }
         else
         {
+            if( $session && $session['session_start'] < time() - ACCOUNT_SESSION_LENGTH )
+            {
+                $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($session['username']));
+            }
+
             $error = $L['EXPIRED_LOGIN'];
         }
     }
@@ -1388,44 +1452,81 @@ function FormatSpaceSeparated($words)
     return join(' ', array_unique(explode(' ', $words)));
 }
 
+// Name servers of the URL's domain, from DNS (no shell). The host must be a
+// plain host name, since site URLs come from sign-ups.
 function GetNameServers($url)
 {
-    global $C;
-
     $nameservers = array();
 
-    if( $C['dig'] ?? false )
+    $parsed_url = is_string($url) ? @parse_url($url) : FALSE;
+
+    if( $parsed_url === FALSE || !isset($parsed_url['host']) || !IsValidHostname($parsed_url['host']) || filter_var($parsed_url['host'], FILTER_VALIDATE_IP) !== FALSE )
     {
-        $parsed_url = @parse_url($url);
-
-        if( $parsed_url !== FALSE )
-        {
-            $domain = str_replace('www.', '', $parsed_url['host']);
-            $found = FALSE;
-
-            while( substr_count($domain, '.') >= 1 )
-            {
-                $output = shell_exec("{$C['dig']} $domain NS +nocmd +nostats +noquestion +nocomment");
-
-                foreach( explode("\n", $output) as $line )
-                {
-                    if( preg_match('~NS\s+([^\s]+)$~i', $line, $matches) )
-                    {
-                        $nameservers[] = preg_replace('~\.$~', '', $matches[1]);
-                    }
-                }
-
-                if( $found )
-                {
-                    break;
-                }
-
-                $domain = substr($domain, strpos($domain, '.') + 1);
-            }
-        }
+        return $nameservers;
     }
 
-    return array_unique($nameservers);
+    $domain = preg_replace('~^www\.~i', '', strtolower($parsed_url['host']));
+
+    // Walk up to the parent domain until one has NS records
+    while( substr_count($domain, '.') >= 1 )
+    {
+        $records = @dns_get_record($domain, DNS_NS);
+
+        if( is_array($records) )
+        {
+            foreach( $records as $record )
+            {
+                if( !empty($record['target']) )
+                {
+                    $nameservers[] = strtolower(rtrim($record['target'], '.'));
+                }
+            }
+        }
+
+        if( count($nameservers) )
+        {
+            break;
+        }
+
+        $domain = substr($domain, strpos($domain, '.') + 1);
+    }
+
+    return array_values(array_unique($nameservers));
+}
+
+// A plain host name (letters, digits, hyphens and underscores, with at least
+// one dot) or an IPv4 address
+function IsValidHostname($host)
+{
+    if( !is_string($host) || strlen($host) > 253 )
+    {
+        return FALSE;
+    }
+
+    if( filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE )
+    {
+        return TRUE;
+    }
+
+    return preg_match('~^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)+$~i', $host) === 1;
+}
+
+// An http or https URL with a plain host name, and no spaces or control characters
+function IsValidHttpUrl($url)
+{
+    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f]~', $url) )
+    {
+        return FALSE;
+    }
+
+    $parsed = @parse_url($url);
+
+    if( $parsed === FALSE || !isset($parsed['scheme']) || !isset($parsed['host']) || !in_array(strtolower($parsed['scheme']), array('http', 'https')) )
+    {
+        return FALSE;
+    }
+
+    return IsValidHostname($parsed['host']);
 }
 
 function CheckBlacklistRating(&$rating, $full_check = FALSE)
@@ -1455,16 +1556,14 @@ function CheckBlacklistAccount(&$account, $full_check = FALSE)
                     'word' => array($account['title'], $account['description'], $account['keywords']),
                     'html' => array($account['html']),
                     'headers' => array($account['headers']),
-                    'dns' => GetNameServers($account['site_url']));
+                    'dns' => BlacklistHasType('dns') ? GetNameServers($account['site_url']) : array());
 
     return CheckBlacklistGeneric($checks, $full_check);
 }
 
-function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
+function LoadBlacklist()
 {
     global $DB, $BL_CACHE;
-
-    $found = array();
 
     if( !is_array($BL_CACHE) )
     {
@@ -1477,6 +1576,34 @@ function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
         }
         $DB->Free($result);
     }
+}
+
+// Whether the blacklist has any entries of a type, so lookups such as name
+// servers are only made when something will be checked against them
+function BlacklistHasType($type)
+{
+    global $BL_CACHE;
+
+    LoadBlacklist();
+
+    foreach( $BL_CACHE as $item )
+    {
+        if( $item['type'] == $type )
+        {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+function CheckBlacklistGeneric(&$checks, $full_check = FALSE)
+{
+    global $DB, $BL_CACHE;
+
+    $found = array();
+
+    LoadBlacklist();
 
     foreach( $BL_CACHE as $item )
     {
@@ -1979,5 +2106,144 @@ class UpdateBuilder extends SelectBuilder
 
         return $select;
     }
+}
+// ---------------------------------------------------------------------------
+// Passwords, login limits, cookies and random tokens
+// ---------------------------------------------------------------------------
+
+// Failed logins allowed from one IP address within the window (seconds)
+define('LOGIN_FAILURE_LIMIT', 10);
+define('LOGIN_FAILURE_WINDOW', 900);
+
+// Account sessions end this many seconds after login
+define('ACCOUNT_SESSION_LENGTH', 86400);
+
+function PasswordHash($password)
+{
+    return password_hash((string)$password, PASSWORD_DEFAULT);
+}
+
+// Check a password against a password_hash() hash or a legacy unsalted SHA-1
+// hash; $rehash is set when the stored hash should be replaced
+function PasswordCheck($password, $stored, &$rehash)
+{
+    $rehash = FALSE;
+
+    if( !is_string($password) || !is_string($stored) || $stored === '' )
+    {
+        return FALSE;
+    }
+
+    if( preg_match('~^[0-9a-f]{40}$~i', $stored) )
+    {
+        $rehash = hash_equals(strtolower($stored), sha1($password));
+        return $rehash;
+    }
+
+    if( !password_verify($password, $stored) )
+    {
+        return FALSE;
+    }
+
+    $rehash = password_needs_rehash($stored, PASSWORD_DEFAULT);
+
+    return TRUE;
+}
+
+// Older installs store passwords in CHAR(40) columns, too short for
+// password_hash(); widen them once
+function EnsurePasswordColumns()
+{
+    global $DB;
+    static $done = FALSE;
+
+    if( $done )
+    {
+        return;
+    }
+
+    foreach( array('tlx_administrators' => 'NOT NULL', 'tlx_accounts' => 'NULL') as $table => $null )
+    {
+        $column = $DB->Row("SHOW COLUMNS FROM `$table` LIKE 'password'");
+
+        if( $column && preg_match('~char\(40\)~i', $column['Type']) )
+        {
+            $DB->Update("ALTER TABLE `$table` MODIFY `password` VARCHAR(255) $null");
+        }
+    }
+
+    $done = TRUE;
+}
+
+function LoginFailureFile($scope)
+{
+    $dir = "{$GLOBALS['BASE_DIR']}/data/login_failures";
+
+    if( !is_dir($dir) )
+    {
+        @mkdir($dir, 0700);
+    }
+
+    return "$dir/" . sha1($scope . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+function LoginFailureTimes($scope)
+{
+    $file = LoginFailureFile($scope);
+    $times = array();
+
+    if( is_file($file) )
+    {
+        foreach( explode("\n", (string)@file_get_contents($file)) as $time )
+        {
+            if( ctype_digit($time) && $time > time() - LOGIN_FAILURE_WINDOW )
+            {
+                $times[] = $time;
+            }
+        }
+    }
+
+    return $times;
+}
+
+// Whether this IP address has failed to log in too often recently
+function LoginThrottled($scope)
+{
+    return count(LoginFailureTimes($scope)) >= LOGIN_FAILURE_LIMIT;
+}
+
+function LoginFailed($scope)
+{
+    $times = LoginFailureTimes($scope);
+    $times[] = time();
+    @file_put_contents(LoginFailureFile($scope), join("\n", $times), LOCK_EX);
+}
+
+function LoginSucceeded($scope)
+{
+    @unlink(LoginFailureFile($scope));
+}
+
+function RequestIsHttps()
+{
+    return (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') || ($_SERVER['SERVER_PORT'] ?? '') == 443;
+}
+
+// Cookie that scripts cannot read, not sent on cross-site requests, and only
+// sent over HTTPS when the page uses it
+function SetSecureCookie($name, $value, $expires, $path = '/', $domain = '')
+{
+    setcookie($name, $value, array('expires' => $expires,
+                                   'path' => $path,
+                                   'domain' => (string)$domain,
+                                   'secure' => RequestIsHttps(),
+                                   'httponly' => TRUE,
+                                   'samesite' => 'Lax'));
+}
+
+// Hex string from a cryptographically secure source
+function RandomToken($bytes = 20)
+{
+    return bin2hex(random_bytes($bytes));
 }
 ?>

@@ -29,7 +29,7 @@ $defaults = array('document_root' => $_SERVER['DOCUMENT_ROOT'],
                   'timezone' => 0,
                   'using_cron' => 0,
                   'cron_rebuilds' => 0,
-                  'secret_key' => sha1(uniqid(rand(), true)),
+                  'secret_key' => RandomToken(),
                   'redirect_code' => 301,
                   'tracking_mode' => 'embedded',
                   'max_rating' => 5,
@@ -107,7 +107,7 @@ $(function()
                                                        });
                                 });
 
-      $('#generate-secret').bind('click', function() { $('#secret_key').val(hex_sha1(Math.random().toString())); return false; });
+      $('#generate-secret').bind('click', function() { var b = new Uint8Array(20), s = ''; window.crypto.getRandomValues(b); for( var i = 0; i < b.length; i++ ) { s += ('0' + b[i].toString(16)).slice(-2); } $('#secret_key').val(s); return false; });
   });
 
 var hexcase = 0;

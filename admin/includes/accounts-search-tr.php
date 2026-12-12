@@ -29,11 +29,11 @@
     <?php endif; ?>
     
     <div class="fieldgroup">
-      <label class="lesspad">Return Percent:</label>  <?php echo $item['return_percent']; ?>%
+      <label class="lesspad">Return Percent:</label>  <?php echo h($item['return_percent']); ?>%
       
-      <b style="padding: 0px 3px 0px 35px;">Added:</b> <?php echo $item['date_added']; ?>
+      <b style="padding: 0px 3px 0px 35px;">Added:</b> <?php echo h($item['date_added']); ?>
       
-      <b style="padding: 0px 3px 0px 35px;">Activated:</b> <?php echo $item['date_activated']; ?>
+      <b style="padding: 0px 3px 0px 35px;">Activated:</b> <?php echo h($item['date_activated']); ?>
     </div>
     
     <div class="fieldgroup">
@@ -71,9 +71,11 @@
     <b style="color: #ff9112;">Edited Data</b><br />
     <?php 
     foreach( $edited as $name => $value ):
-      if( $edited_raw[$name] != $item[$name] ):
-        if( $name == 'category_id' ) $value = htmlspecialchars($GLOBALS['_categories_'][$edited_raw[$name]]['name'], ENT_QUOTES, 'UTF-8');
-            echo "<div class=\"fieldgroup\"><label class=\"lesspad\">" . (isset($GLOBALS['_fields_'][$name]) ? $GLOBALS['_fields_'][$name] : ucwords(str_replace('_', ' ', $name))) . ":</label> " .
+      // Only account fields are shown; other names in older edit data are skipped
+      if( array_key_exists($name, $item) && $edited_raw[$name] != $item[$name] ):
+        $value = (string)$edited_raw[$name]; // escaped once below
+        if( $name == 'category_id' ) $value = (string)($GLOBALS['_categories_'][$edited_raw[$name]]['name'] ?? '');
+            echo "<div class=\"fieldgroup\"><label class=\"lesspad\">" . h(isset($GLOBALS['_fields_'][$name]) ? $GLOBALS['_fields_'][$name] : ucwords(str_replace('_', ' ', $name))) . ":</label> " .
                  (preg_match('~^http://~', $value) ? '<a href="'.htmlspecialchars($value, ENT_QUOTES, 'UTF-8').'" target="_blank">'.htmlspecialchars($value, ENT_QUOTES, 'UTF-8').'</a>' : htmlspecialchars($value, ENT_QUOTES, 'UTF-8')) . "</div>\n";
     ?>
     <?php 
@@ -128,7 +130,7 @@
       <option value="">None</option>
       <?php if( $GLOBALS['_rejects_'] ): ?>
       <?php foreach( $GLOBALS['_rejects_'] as $reject ): ?>
-      <option value="<?php echo $reject['email_id']; ?>"><?php echo StringChop($reject['identifier'], 20); ?></option>
+      <option value="<?php echo h($reject['email_id']); ?>"><?php echo h(StringChop($reject['identifier'], 20)); ?></option>
       <?php endforeach; ?>
       <?php endif; ?>
     </select>    

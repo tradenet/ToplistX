@@ -83,6 +83,7 @@ function tlxAccountComment()
     $v = new Validator();
 
     $v->Register($_REQUEST['name'], V_EMPTY, sprintf($L['REQUIRED_FIELD'], $L['NAME']));
+    $v->Register($_REQUEST['name'], V_LENGTH, $L['NAME_LENGTH'] ?? 'Your name must be 100 characters or less', '0,100');
     $v->Register($_REQUEST['email'], V_EMAIL, $L['INVALID_EMAIL']);
     $v->Register($_REQUEST['comment'], V_EMPTY, sprintf($L['REQUIRED_FIELD'], $L['COMMENT']));
     $v->Register($_REQUEST['comment'], V_LENGTH, sprintf($L['COMMENT_LENGTH'], $C['min_comment_length'], $C['max_comment_length']), "{$C['min_comment_length']},{$C['max_comment_length']}");
@@ -219,6 +220,7 @@ function tlxAccountRateAndComment()
     {
         $comment = TRUE;
         $v->Register($_REQUEST['name'], V_EMPTY, sprintf($L['REQUIRED_FIELD'], $L['NAME']));
+        $v->Register($_REQUEST['name'], V_LENGTH, $L['NAME_LENGTH'] ?? 'Your name must be 100 characters or less', '0,100');
         $v->Register($_REQUEST['email'], V_EMAIL, $L['INVALID_EMAIL']);
         $v->Register($_REQUEST['comment'], V_EMPTY, sprintf($L['REQUIRED_FIELD'], $L['COMMENT']));
         $v->Register($_REQUEST['comment'], V_LENGTH, sprintf($L['COMMENT_LENGTH'], $C['min_comment_length'], $C['max_comment_length']), "{$C['min_comment_length']},{$C['max_comment_length']}");

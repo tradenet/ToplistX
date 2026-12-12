@@ -17,7 +17,12 @@ if( !defined('ToplistX') ) die("Access denied");
 
 require_once("{$GLOBALS['BASE_DIR']}/includes/validator.class.php");
 
+// Control panel sessions: the stored start time is refreshed at most every
+// SESSION_LENGTH seconds; a session ends after ADMIN_SESSION_IDLE seconds
+// without a request, and ADMIN_SESSION_MAX seconds after login
 define('SESSION_LENGTH', 600);
+define('ADMIN_SESSION_IDLE', 14400);
+define('ADMIN_SESSION_MAX', 604800);
 define('ACCOUNT_EDITOR', 'editor');
 define('ACCOUNT_ADMINISTRATOR', 'administrator');
 
@@ -492,7 +497,6 @@ function GetServerCapabilities()
                     'mysqldump' => null,
                     'convert' => null,
                     'composite' => null,
-                    'dig' => null,
                     'tar' => null,
                     'gzip' => null,
                     'message' => array(),
@@ -575,8 +579,6 @@ function GetServerCapabilities()
             $server['convert'] = LocateExecutable('convert', null, null, $open_basedir);
             $server['composite'] = LocateExecutable('composite', null, null, $open_basedir);
             
-            // Check for dig
-            $server['dig'] = LocateExecutable('dig', null, null, $open_basedir);
             
             // Check for archiving executables
             $server['tar'] = LocateExecutable('tar', null, null, $open_basedir);
@@ -900,22 +902,50 @@ function ValidFunction($function)
     return (preg_match('/^tlx[a-zA-Z0-9_]+/', $function) > 0 && function_exists($function));
 }
 
+// Path of the control panel directory, for its cookie
+function AdminCookiePath()
+{
+    $path = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/admin/index.php'));
+
+    return rtrim($path, '/') . '/';
+}
+
+function SetAdminCookie($value, $expires)
+{
+    SetSecureCookie('toplistx', $value, $expires, AdminCookiePath());
+}
+
 function ValidLogin()
 {
     global $DB;
-    
+
     $error = 'Invalid username/password combination';
-    
+
     if( isset($_POST['login_username']) && isset($_POST['login_password']) )
     {
+        if( LoginThrottled('admin') )
+        {
+            return 'Too many failed logins from your address; please try again in 15 minutes';
+        }
+
+        if( !is_string($_POST['login_username']) || !is_string($_POST['login_password']) )
+        {
+            return $error;
+        }
+
         $_POST['login_username'] = trim($_POST['login_username']);
         $_POST['login_password'] = trim($_POST['login_password']);
-        
+
+        EnsurePasswordColumns();
+
         $administrator = $DB->Row('SELECT * FROM `tlx_administrators` WHERE `username`=?', array($_POST['login_username']));
-        if( $administrator && $administrator['password'] == sha1($_POST['login_password']) )
+        if( $administrator && PasswordCheck($_POST['login_password'], (string)$administrator['password'], $rehash) )
         {
-            $session = sha1(uniqid(rand(), true) . $_POST['login_password']);
-            setcookie('toplistx', 'username=' . urlencode($_POST['login_username']) . '&session=' . $session, time() + 86400);            
+            LoginSucceeded('admin');
+
+            // Only a hash of the session token is stored
+            $session = RandomToken();
+            SetAdminCookie('username=' . urlencode($administrator['username']) . '&session=' . $session, time() + ADMIN_SESSION_MAX);
             $DB->Update('UPDATE `tlx_administrators` SET ' .
                         '`session`=?,' .
                         '`session_start`=?, ' .
@@ -923,43 +953,59 @@ function ValidLogin()
                         '`date_last_login`=?, ' .
                         '`login_ip`=?, ' .
                         '`last_login_ip`=? ' .
-                        'WHERE `username`=?', 
-                        array($session, 
-                              time(), 
-                              MYSQL_NOW,
-                              $administrator['date_login'],
-                              $_SERVER['REMOTE_ADDR'],
-                              $administrator['login_ip'],
-                              $administrator['username']));
-            
+                        ($rehash ? ', `password`=? ' : '') .
+                        'WHERE `username`=?',
+                        array_merge(array(sha1($session),
+                                          time(),
+                                          MYSQL_NOW,
+                                          $administrator['date_login'],
+                                          $_SERVER['REMOTE_ADDR'],
+                                          $administrator['login_ip']),
+                                    $rehash ? array(PasswordHash($_POST['login_password'])) : array(),
+                                    array($administrator['username'])));
+
             $_SERVER['REMOTE_USER'] = $administrator['username'];
-            
+
             return TRUE;
         }
+
+        LoginFailed('admin');
     }
-    else if( isset($_COOKIE['toplistx']) )
+    else if( isset($_COOKIE['toplistx']) && is_string($_COOKIE['toplistx']) )
     {
         parse_str($_COOKIE['toplistx'], $cookie);
-        
-        $administrator = $DB->Row('SELECT * FROM `tlx_administrators` WHERE `username`=?', array($cookie['username']));
-        
-        if( $administrator && $cookie['session'] == $administrator['session'] )
+
+        $username = $cookie['username'] ?? '';
+        $token = $cookie['session'] ?? '';
+        $administrator = null;
+
+        if( is_string($username) && is_string($token) && $username !== '' && $token !== '' )
         {
-            if( $administrator['session_start'] < time() - SESSION_LENGTH )
+            $administrator = $DB->Row('SELECT * FROM `tlx_administrators` WHERE `username`=?', array($username));
+        }
+
+        // An empty stored session (new install, or logged out) never matches
+        if( $administrator && !empty($administrator['session']) && hash_equals((string)$administrator['session'], sha1($token)) )
+        {
+            $idle = (int)$administrator['session_start'] < time() - ADMIN_SESSION_IDLE;
+            $login_time = empty($administrator['date_login']) ? FALSE : strtotime($administrator['date_login']);
+            $too_old = $login_time === FALSE || $login_time < strtotime(MYSQL_NOW) - ADMIN_SESSION_MAX;
+
+            if( $idle || $too_old )
             {
-                $session = sha1(uniqid(rand(), true) . $administrator['password']);
-                setcookie('toplistx', 'username=' . urlencode($administrator['username']) . '&session=' . $session, time() + 86400);
-                $DB->Update('UPDATE `tlx_administrators` SET ' .
-                            '`session`=?,' .
-                            '`session_start`=? ' .
-                            'WHERE `username`=?', 
-                            array($session, 
-                                  time(), 
-                                  $cookie['username']));
+                $DB->Update('UPDATE `tlx_administrators` SET `session`=NULL,`session_start`=NULL WHERE `username`=?', array($administrator['username']));
+                SetAdminCookie('', time() - 3600);
+
+                return 'Your control panel session has expired; please log in again';
             }
-            
+
+            if( (int)$administrator['session_start'] < time() - SESSION_LENGTH )
+            {
+                $DB->Update('UPDATE `tlx_administrators` SET `session_start`=? WHERE `username`=?', array(time(), $administrator['username']));
+            }
+
             $_SERVER['REMOTE_USER'] = $administrator['username'];
-            
+
             return TRUE;
         }
         else

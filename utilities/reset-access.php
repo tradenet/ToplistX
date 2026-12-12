@@ -47,11 +47,12 @@ function ResetPassword()
         $t->assign('password', $password);
         $t->assign('control_panel', "http://{$_SERVER['HTTP_HOST']}" . dirname($_SERVER['REQUEST_URI']) . "/index.php");
 
+        EnsurePasswordColumns();
         $DB->Update('DELETE FROM `tlx_administrators` WHERE `username`=?', array('administrator'));
         $DB->Update('INSERT INTO `tlx_administrators` VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     array('administrator',
-                          sha1($password),
-                          '',
+                          PasswordHash($password),
+                          null,
                           0,
                           'Administrator',
                           "webmaster@$domain",
