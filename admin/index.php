@@ -43,9 +43,11 @@ $DB->Connect();
 
 if( ($error = ValidLogin()) === TRUE )
 {
-    if( Request('ref_url', null) !== null )
+    // After logging in, return to the page asked for: only a path on this site
+    $ref_url = Request('ref_url', null);
+    if( is_string($ref_url) && preg_match('~^/(?![/\\\\])[^\s\\\\]*$~', $ref_url) )
     {
-        header("Location: http://{$_SERVER['HTTP_HOST']}" . Request('ref_url',''));
+        header("Location: $ref_url");
         exit;
     }
 
@@ -77,7 +79,7 @@ if( ($error = ValidLogin()) === TRUE )
 }
 else
 {
-    if( Request('ref_url', null) !== null )
+    if( is_string(Request('ref_url', null)) )
     {
         $_SERVER['QUERY_STRING'] = TRUE;
         $_SERVER['REQUEST_URI'] = Request('ref_url','');

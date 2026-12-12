@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
         if( $_GET['s'] == 100 || (!empty($_GET['f']) && $first_click) )
         {
             $send_to_trade = FALSE;
-            $send_to = $_GET['u'] ?? '';
+            $send_to = OutSkimUrl() ?? $send_to;
         }
         else
         {
@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
             if( 100 - $_GET['s'] < $trade_percent )
             {
                 $send_to_trade = FALSE;
-                $send_to = $_GET['u'] ?? '';
+                $send_to = OutSkimUrl() ?? $send_to;
             }
             else
             {

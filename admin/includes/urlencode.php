@@ -6,30 +6,30 @@ include_once('includes/header.php');
 <script language="JavaScript">
 function urlencode() 
 {
-    var urls = $('#urls').val().split(/[\r\n]/);
-    var newtext = '';
-    
-    for( var i = 0; i < urls.length; i++ )
-    {
-        str = escape(urls[i]);
-        str = str.replace('+', '%2B', 'gi');
-        str = str.replace('%20', '+', 'gi');
-        str = str.replace('*', '%2A', 'gi');
-        str = str.replace('/', '%2F', 'gi');
-        str = str.replace('@', '%40', 'gi');
-        
-        newtext += str + "\n";
-    }
-    
-    $('#urls').val(newtext);
-    
-    alert('URL encoding is complete, and the updated URLs are now listed in the text input box');
+    // Encoded and signed by the server, which holds the secret key
+    $.ajax({type: 'POST',
+            url: 'ajax.php',
+            dataType: 'json',
+            data: 'r=tlxUrlEncode&urls=' + encodeURIComponent($('#urls').val()),
+            success: function(data)
+                     {
+                         if( data.status == 'Success' )
+                         {
+                             $('#urls').val(data.urls);
+                             alert('URL encoding is complete, and the updated URLs are now listed in the text input box');
+                         }
+                         else
+                         {
+                             alert(data.message);
+                         }
+                     }});
 }
 </script>
 
 <div style="padding: 10px;">
     <div class="margin-bottom">
-      Use this form to encode URLs for use in the u= attribute of the out.php links
+      Use this form to encode URLs for use in the u= attribute of the out.php links.  Each result
+      includes its signature: put the whole line after u=, for example out.php?s=70&amp;u=<i>result</i>
     </div>
        
     <form>

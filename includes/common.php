@@ -740,6 +740,40 @@ function UnsetArray(&$array)
 }
 
 // Escape text for HTML (and for attributes, with either quote)
+// Signature for an out.php u= value, keyed with the secret key
+function OutUrlSignature($url)
+{
+    global $C;
+
+    return substr(hash_hmac('sha256', (string)$url, 'toplistx-out|' . ($C['secret_key'] ?? '')), 0, 32);
+}
+
+// The skim destination from out.php's u= (and us=), or null to use the normal destination.
+// u must be an http(s) URL; with "signed out URLs" on, it must also carry a valid us=.
+function OutSkimUrl()
+{
+    global $C;
+
+    $url = $_GET['u'] ?? null;
+
+    if( !is_string($url) || !IsValidHttpUrl($url) )
+    {
+        return null;
+    }
+
+    if( !empty($C['signed_out_urls']) )
+    {
+        $signature = $_GET['us'] ?? '';
+
+        if( empty($C['secret_key']) || !is_string($signature) || !hash_equals(OutUrlSignature($url), $signature) )
+        {
+            return null;
+        }
+    }
+
+    return $url;
+}
+
 // A cookie that holds a list of account usernames, as JSON.  Anything else reads as an empty list.
 function CookieUsernames($name)
 {

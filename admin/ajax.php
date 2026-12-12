@@ -1030,6 +1030,27 @@ function tlxRejectionTemplateItem(&$item)
     IniParse(html_entity_decode($item['plain']), $item['message'], FALSE);
 }
 
+// Encodes URLs for out.php's u= and adds their us= signature
+function tlxUrlEncode()
+{
+    global $json;
+
+    VerifyAdministrator(TRUE);
+
+    $lines = array();
+    foreach( preg_split('~\r?\n~', (string)Request('urls', '')) as $url )
+    {
+        $url = trim($url);
+
+        if( $url !== '' )
+        {
+            $lines[] = (IsValidHttpUrl($url) ? '' : '# not a valid http(s) URL: ') . urlencode($url) . '&us=' . OutUrlSignature($url);
+        }
+    }
+
+    echo $json->encode(array('status' => JSON_SUCCESS, 'urls' => join("\n", $lines)));
+}
+
 function tlxRegexTest()
 {
     global $json;
