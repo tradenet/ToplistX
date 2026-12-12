@@ -17,6 +17,8 @@
   <script type="text/javascript" src="../includes/interface.js"></script>
   <script type="text/javascript" src="../includes/form.js"></script>
   <script type="text/javascript" src="includes/admin.js"></script>
+  <meta name="csrf-token" content="<?php echo htmlspecialchars(function_exists('CsrfToken') ? CsrfToken() : ''); ?>" />
+  <script type="text/javascript" src="includes/csrf.js"></script>
   <?php
     if( isset($jscripts) ):
         foreach($jscripts as $jscript):

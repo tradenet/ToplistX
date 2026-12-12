@@ -40,6 +40,7 @@ $defaults = array('document_root' => $_SERVER['DOCUMENT_ROOT'],
                   'accounts_status' => 'open',
                   'review_new_accounts' => 0,
                   'review_edited_accounts' => 0,
+                  'signed_out_urls' => 0,
                   'confirm_accounts' => 0,
                   'email_new_accounts' => 0,
                   'min_title_length' => 10,
@@ -311,7 +312,7 @@ function binb2hex(binarray)
               echo OptionTags($email_types, $C['email_type']);
               ?>
             </select>
-            <input type="text" name="mailer" id="mailer" size="40" value="<?PHP echo $C['mailer']; ?>" />
+            <input type="text" name="mailer" id="mailer" size="40" value="<?PHP echo htmlspecialchars((string)$C['mailer'], ENT_QUOTES); ?>" />
         </div>
 
         <div class="fieldgroup">
@@ -439,6 +440,12 @@ function binb2hex(binarray)
         <div class="fieldgroup">
             <label for="alternate_out_url">Alternate Out URL:</label>
             <input type="text" name="alternate_out_url" id="alternate_out_url" size="70" value="<?PHP echo $C['alternate_out_url']; ?>" />
+        </div>
+
+        <div class="fieldgroup">
+            <label class="lesspad"></label>
+            <label for="signed_out_urls" class="cblabel inline"><?php echo CheckBox('signed_out_urls', 'checkbox', 1, $C['signed_out_urls'] ?? 0); ?>
+            Only follow out.php u= URLs signed by the Encode URLs tool</label>
         </div>
 
         <div class="fieldgroup">

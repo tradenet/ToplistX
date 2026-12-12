@@ -58,7 +58,8 @@ if( !$config )
     echo "Invalid configuration ID $config_id\n";
     exit;
 }
-$configuration = unserialize($config['configuration']);
+$configuration = @unserialize((string)$config['configuration'], array('allowed_classes' => FALSE));
+if( !is_array($configuration) ) $configuration = array();
 
 
 // See if another instance of this scanner configuration is already running
@@ -141,6 +142,7 @@ while( $account = $DB->NextRow($result) )
     
     // Check if the site URL is working
     $http = new Http();    
+    $http->restrict_targets = FALSE;
     if( $http->Get($account['site_url'], $C['allow_redirect']) )
     {
         $account['html'] = $http->body;

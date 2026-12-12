@@ -981,6 +981,7 @@ function tlxPasswordResetConfirmed($errors = null)
 
     // Initialize form fields
     if( !isset($_REQUEST['id']) ) $_REQUEST['id'] = '';
+    $t->assign('error', null);
 
     // Delete old confirmations
     $DB->Update('DELETE FROM `tlx_account_confirms` WHERE `date_sent` < DATE_ADD(?, INTERVAL -1 DAY)', array(MYSQL_NOW));

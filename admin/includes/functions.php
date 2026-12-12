@@ -553,7 +553,7 @@ function GetServerCapabilities()
             if( $server['php_cli'] )
             {
                 $cli_settings = shell_exec("{$server['php_cli']} -r \"echo serialize(array('safe_mode' => ini_get('safe_mode'), 'zend_optimizer' => extension_loaded('Zend Optimizer')));\" 2>/dev/null");
-                $cli_settings = unserialize($cli_settings);
+                $cli_settings = @unserialize((string)$cli_settings, array('allowed_classes' => FALSE));
                 
                 if( $cli_settings !== FALSE )
                 {
@@ -902,6 +902,52 @@ function ValidFunction($function)
     return (preg_match('/^tlx[a-zA-Z0-9_]+/', $function) > 0 && function_exists($function));
 }
 
+// CSRF token for the current control-panel session (empty when logged out)
+function CsrfToken()
+{
+    $session = $GLOBALS['_admin_session_'] ?? '';
+
+    return $session === '' ? '' : hash_hmac('sha256', $session, 'toplistx-csrf');
+}
+
+// Handlers that only show data; everything else changes something and needs the token
+function AdminViewOnly($function)
+{
+    if( $function == 'tlxShPagesRecompile' )
+    {
+        return FALSE;
+    }
+
+    return strpos($function, 'tlxSh') === 0 ||
+           in_array($function, array('tlxPageTemplateLoad', 'tlxEmailTemplateLoad', 'tlxScriptTemplateLoad'));
+}
+
+// Is the request's CSRF token valid?  It comes in the X-CSRF-Token header (AJAX),
+// a POSTed csrf_token field (forms), or in the URL only for the few actions opened by link.
+function CsrfValid($function)
+{
+    $expected = CsrfToken();
+
+    if( isset($_SERVER['HTTP_X_CSRF_TOKEN']) )
+    {
+        $given = $_SERVER['HTTP_X_CSRF_TOKEN'];
+    }
+    else if( ($_SERVER['REQUEST_METHOD'] ?? '') == 'POST' )
+    {
+        $given = $_POST['csrf_token'] ?? '';
+    }
+    else if( in_array($function, array('tlxLogOut', 'tlxDatabaseOptimize', 'tlxShPagesRecompile')) )
+    {
+        $given = $_GET['csrf_token'] ?? '';
+    }
+    else
+    {
+        $given = '';
+    }
+
+    return $expected !== '' && is_string($given) && hash_equals($expected, $given);
+}
+
 // Path of the control panel directory, for its cookie
 function AdminCookiePath()
 {
@@ -945,6 +991,7 @@ function ValidLogin()
 
             // Only a hash of the session token is stored
             $session = RandomToken();
+            $GLOBALS['_admin_session_'] = $session;
             SetAdminCookie('username=' . urlencode($administrator['username']) . '&session=' . $session, time() + ADMIN_SESSION_MAX);
             $DB->Update('UPDATE `tlx_administrators` SET ' .
                         '`session`=?,' .
@@ -1005,6 +1052,7 @@ function ValidLogin()
             }
 
             $_SERVER['REMOTE_USER'] = $administrator['username'];
+            $GLOBALS['_admin_session_'] = $token;
 
             return TRUE;
         }
@@ -1085,40 +1133,77 @@ function GenerateFlags(&$array, $pattern)
     return $flags;
 }
 
+// Settings that describe the server.  They are detected, never taken from a request.
+function ServerSettingNames()
+{
+    return array('safe_mode', 'shell_exec', 'have_gd', 'have_magick', 'magick6', 'have_imager',
+                 'php_cli', 'mysql', 'mysqldump', 'convert', 'composite', 'tar', 'gzip',
+                 'php_cli_safe_mode', 'php_cli_zend_optimizer');
+}
+
+// A program path that is safe to put in a shell command
+function IsSafeProgramPath($path)
+{
+    return is_string($path) && preg_match('~^/[A-Za-z0-9._+/-]+$~', $path) && strpos($path, '..') === FALSE;
+}
+
 function WriteConfig(&$settings)
 {
     global $C;
-    
-    unset($settings['r']);
-    unset($settings['message']);
-        
-    $C = array_merge($C, $settings);
-    
-    $fd = fopen("{$GLOBALS['BASE_DIR']}/includes/config.php", "r+");
-    
-    fwrite($fd, "<?PHP\n\$C = array();\n");
-    
-    foreach($C as $setting => $value)
+
+    foreach( array('r', 'message', 'csrf_token', 'login_username', 'login_password', 'dig') as $name )
     {
-        if( is_numeric($value) && $setting != 'db_password' )
+        unset($settings[$name]);
+    }
+
+    $C = array_merge($C, $settings);
+    unset($C['dig'], $C['message'], $C['csrf_token']);
+
+    $config = "<?PHP\n\$C = array();\n";
+
+    foreach( $C as $setting => $value )
+    {
+        // Only plain names and plain values; everything is written with var_export()
+        if( !is_string($setting) || !preg_match('~^[a-z0-9_]{1,64}$~', $setting) || ($value !== null && !is_scalar($value)) )
         {
-            fwrite($fd, "\$C['$setting'] = $value;\n");
+            continue;
         }
-        else if( IsBool($value) )
+
+        if( in_array($setting, array('php_cli', 'mysql', 'mysqldump', 'convert', 'composite', 'tar', 'gzip')) && !IsSafeProgramPath($value) )
         {
-            $value = $value ? 'TRUE' : 'FALSE';
-            fwrite($fd, "\$C['$setting'] = $value;\n");
+            $value = '';
+        }
+
+        if( IsBool($value) )
+        {
+            $value = is_bool($value) ? $value : strtolower($value) == 'true';
+        }
+        else if( is_numeric($value) && $setting != 'db_password' )
+        {
+            $value = $value + 0;
         }
         else
         {
-            $value = $value === null ? '' : $value;
-            fwrite($fd, "\$C['$setting'] = '" . addslashes($value) . "';\n");
+            $value = (string)$value;
         }
+
+        $config .= "\$C['$setting'] = " . var_export($value, TRUE) . ";\n";
     }
-    
-    fwrite($fd, "?>");
-    ftruncate($fd, ftell($fd));
+
+    $config .= "?>";
+
+    $fd = fopen("{$GLOBALS['BASE_DIR']}/includes/config.php", 'c');
+    flock($fd, LOCK_EX);
+    ftruncate($fd, 0);
+    fwrite($fd, $config);
+    fflush($fd);
+    flock($fd, LOCK_UN);
     fclose($fd);
+
+    if( function_exists('opcache_invalidate') )
+    {
+        @opcache_invalidate("{$GLOBALS['BASE_DIR']}/includes/config.php", TRUE);
+    }
 }
 
 function GetWhichAccounts($update = FALSE)

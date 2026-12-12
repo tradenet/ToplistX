@@ -30,6 +30,7 @@ include_once('includes/header.php');
       $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_REQUEST['username']));
 
       $http = new Http();
+      $http->restrict_targets = FALSE;
       $success = FALSE;
       if( $http->Get($account['site_url'], $C['allow_redirect']) ):
           $success = TRUE;

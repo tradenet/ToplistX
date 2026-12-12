@@ -16,18 +16,20 @@
 
 class Mailer
 {
-    private string $to = '';
-    private string $from = '';
-    private string $from_name = '';
-    private string $subject = '';
-    private string $text_body = '';
-    private string $html_body = '';
+    // Set by SendMail() in includes/common.php
+    public string $to = '';
+    public string $from = '';
+    public string $from_name = '';
+    public string $subject = '';
+    public string $text_body = '';
+    public string $html_body = '';
+    public int $mailer = 0; // MT_PHP
+    public string $host = '';     // SMTP server, optionally host:port
+    public string $sendmail = '';
+
     private string $boundary = '';
     private array $headers = [];
-    private int $type = 0;
-    private int $mailer = 0; // MT_PHP
-    private string $host = '';
-    private string $sendmail = '';
+    private string $type = 'plain';
 
     public function __construct()
     {
@@ -38,6 +40,7 @@ class Mailer
         $this->SetMessageType();
         $body = $this->GenerateBody();
         $headers = $this->GenerateHeaders();
+        $result = FALSE;
 
         switch($this->mailer)
         {
@@ -59,7 +62,7 @@ class Mailer
 
     function SendSendmail(&$body, &$headers)
     {
-        if( ($pipe = popen("{$this->sendmail} -t", 'w')) == FALSE )
+        if( ($pipe = popen(escapeshellarg($this->sendmail) . " -t", 'w')) == FALSE )
         {
             return FALSE;
         }
@@ -77,7 +80,15 @@ class Mailer
     {
         $crlf = "\r\n";
 
-        if( ($socket = @fsockopen($this->host, 25, $errno, $errstr, 10)) !== FALSE )
+        $host = $this->host;
+        $port = 25;
+        if( preg_match('~^(.+):(\d{1,5})$~', $host, $m) )
+        {
+            $host = $m[1];
+            $port = (int)$m[2];
+        }
+
+        if( ($socket = @fsockopen($host, $port, $errno, $errstr, 10)) !== FALSE )
         {
             stream_set_timeout($socket, 30);
             $this->SmtpGetLines($socket);
@@ -155,6 +166,12 @@ class Mailer
     function GenerateHeaders()
     {
         $newline = "\n";
+
+        // A line break in any of these would start a new header
+        foreach( array('to', 'subject', 'from', 'from_name') as $field )
+        {
+            $this->$field = str_replace(array("\r", "\n"), ' ', $this->$field);
+        }
 
         switch($this->mailer)
         {

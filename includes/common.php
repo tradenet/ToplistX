@@ -29,6 +29,7 @@ error_reporting(E_ALL & ~E_NOTICE);
 @set_time_limit(0);
 @ini_set('pcre.backtrack_limit', 1000000); // PHP 5 sets limits when running regex on large strings, so increase the default
 set_error_handler('Error');
+set_exception_handler('UncaughtException');
 // set_magic_quotes_runtime removed in PHP 5.4
 date_default_timezone_set('America/Chicago');
 register_shutdown_function('Shutdown');
@@ -134,7 +135,9 @@ function ProcessHourlyStats()
     // Lock tables to prevent multiple updates
     $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_ip_log_in` WRITE, `tlx_ip_log_out` WRITE, `tlx_ip_log_clicks` WRITE');
 
-    $last_updates = unserialize(GetValue('last_updates'));
+    $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
+    if( !is_array($last_updates) ) $last_updates = array();
+    $last_updates += array('hourly' => null, 'daily' => null);
 
     // Determine if it is time for the hourly update
     if( $last_updates['hourly'] === null )
@@ -219,7 +222,9 @@ function ProcessDailyStats()
     // Lock tables to prevent multiple updates
     $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_daily_stats` WRITE, `tlx_account_daily_stats` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_accounts` WRITE');
 
-    $last_updates = unserialize(GetValue('last_updates'));
+    $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
+    if( !is_array($last_updates) ) $last_updates = array();
+    $last_updates += array('hourly' => null, 'daily' => null);
 
     // Determine if it is time for the daily update
     if( $last_updates['daily'] != $today )
@@ -605,22 +610,22 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
     }
 
     $m = new Mailer();
-    $m->mailer = $C['email_type'];
-    $m->from = $C['from_email'];
-    $m->from_name = $C['from_email_name'];
-    $m->to = $to;
+    $m->mailer = (int)($C['email_type'] ?? MT_PHP);
+    $m->from = (string)($C['from_email'] ?? '');
+    $m->from_name = (string)($C['from_email_name'] ?? '');
+    $m->to = (string)$to;
 
-    switch($C['email_type'])
+    switch($m->mailer)
     {
         case MT_PHP:
             break;
 
         case MT_SENDMAIL:
-            $m->sendmail = $C['mailer'];
+            $m->sendmail = (string)($C['mailer'] ?? '');
             break;
 
         case MT_SMTP:
-            $m->host = $C['mailer'];
+            $m->host = (string)($C['mailer'] ?? '');
             break;
     }
 
@@ -633,9 +638,9 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
     $parsed_template = $t->parse($template);
     IniParse($parsed_template, $message_parts, FALSE);
 
-    $m->subject = $message_parts['subject'];
-    $m->text_body = $message_parts['plain'];
-    $m->html_body = $message_parts['html'];
+    $m->subject = (string)($message_parts['subject'] ?? '');
+    $m->text_body = (string)($message_parts['plain'] ?? '');
+    $m->html_body = (string)($message_parts['html'] ?? '');
 
     return $m->Send();
 }
@@ -736,6 +741,70 @@ function UnsetArray(&$array)
 }
 
 // Escape text for HTML (and for attributes, with either quote)
+// Signature for an out.php u= value, keyed with the secret key
+function OutUrlSignature($url)
+{
+    global $C;
+
+    return substr(hash_hmac('sha256', (string)$url, 'toplistx-out|' . ($C['secret_key'] ?? '')), 0, 32);
+}
+
+// The skim destination from out.php's u= (and us=), or null to use the normal destination.
+// u must be an http(s) URL; with "signed out URLs" on, it must also carry a valid us=.
+function OutSkimUrl()
+{
+    global $C;
+
+    $url = $_GET['u'] ?? null;
+
+    if( !is_string($url) || !IsValidHttpUrl($url) )
+    {
+        return null;
+    }
+
+    if( !empty($C['signed_out_urls']) )
+    {
+        $signature = $_GET['us'] ?? '';
+
+        if( empty($C['secret_key']) || !is_string($signature) || !hash_equals(OutUrlSignature($url), $signature) )
+        {
+            return null;
+        }
+    }
+
+    return $url;
+}
+
+// A cookie that holds a list of account usernames, as JSON.  Anything else reads as an empty list.
+function CookieUsernames($name)
+{
+    $list = array();
+
+    if( isset($_COOKIE[$name]) && is_string($_COOKIE[$name]) && strlen($_COOKIE[$name]) <= 4096 )
+    {
+        $decoded = json_decode($_COOKIE[$name], TRUE);
+
+        if( is_array($decoded) )
+        {
+            foreach( $decoded as $username )
+            {
+                if( is_string($username) && preg_match('~^[A-Za-z0-9_]{1,32}$~', $username) )
+                {
+                    $list[$username] = 1;
+                }
+            }
+        }
+    }
+
+    return $list;
+}
+
+// The cookie value for a list made by CookieUsernames(); the newest 100 names are kept
+function CookieUsernamesValue($list)
+{
+    return json_encode(array_slice(array_keys($list), -100));
+}
+
 function h($string)
 {
     return htmlspecialchars((string)$string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -1006,7 +1075,7 @@ function ToBool($value)
 
 function IsBool($value)
 {
-    return is_bool($value) || ($value !== null && preg_match('/^true|false$/i', $value));
+    return is_bool($value) || (is_string($value) && preg_match('/^(true|false)$/i', $value));
 }
 
 function SafeAddSlashes(&$string)
@@ -1194,6 +1263,20 @@ function Shutdown(): void
     }
 }
 
+// May error details be shown to whoever made this request?
+function ShowErrorDetails()
+{
+    return php_sapi_name() == 'cli' ||
+           !empty($_SERVER['REMOTE_USER']) && defined('ToplistX') ||
+           basename($_SERVER['SCRIPT_NAME'] ?? '') == 'install.php';
+}
+
+// Uncaught exceptions (mysqli throws them) are reported like errors
+function UncaughtException($e)
+{
+    Error(E_USER_ERROR, get_class($e) . ': ' . $e->getMessage(), $e->getFile(), $e->getLine());
+}
+
 function Error($code, $string, $file, $line)
 {
     global $C;
@@ -1203,6 +1286,12 @@ function Error($code, $string, $file, $line)
     if( $reporting == 0 || !($code & $reporting) )
     {
         return;
+    }
+
+    // PHP 8.4 warns before every trigger_error(..., E_USER_ERROR); the error itself follows
+    if( $code == E_DEPRECATED && strpos($string, 'Passing E_USER_ERROR to trigger_error()') === 0 )
+    {
+        return TRUE;
     }
 
     $sapi = php_sapi_name();
@@ -1226,6 +1315,24 @@ function Error($code, $string, $file, $line)
             continue;
 
         $trace .= "{$tracefile['function']} in " . basename($tracefile['file']) . " on line {$tracefile['line']}<br />";
+    }
+
+    // Details go to the log; only a logged-in administrator, the installer and the
+    // command line see them.  Visitors get a reference to look up in the log.
+    if( $sapi != 'cli' && !ShowErrorDetails() )
+    {
+        $reference = substr(bin2hex(random_bytes(4)), 0, 8);
+        error_log("ToplistX error [$reference]: $string in $file on line $line; " . str_replace('<br />', '; ', $trace));
+
+        if( !headers_sent() )
+        {
+            header('HTTP/1.0 500 Internal Server Error');
+        }
+
+        $string = "An internal error occurred.  If it keeps happening, please tell the site administrator (reference $reference).";
+        $trace = '';
+        $file = '';
+        $line = '';
     }
 
     if( $sapi != 'cli' )
@@ -1514,7 +1621,8 @@ function IsValidHostname($host)
 // An http or https URL with a plain host name, and no spaces or control characters
 function IsValidHttpUrl($url)
 {
-    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f]~', $url) )
+    // No whitespace, control characters, or characters that end an HTML attribute or tag
+    if( !is_string($url) || preg_match('~[\s\x00-\x1f\x7f"<>\\\\`]~', $url) )
     {
         return FALSE;
     }
@@ -1743,10 +1851,10 @@ function RelativeToAbsolute($start_url, $relative_url)
     }
 
     $parsed = parse_url($start_url);
-    $base_url = "{$parsed['scheme']}://{$parsed['host']}" . ($parsed['port'] ? ":{$parsed['port']}" : "");
-    $path = $parsed['path'];
+    $base_url = "{$parsed['scheme']}://{$parsed['host']}" . (!empty($parsed['port']) ? ":{$parsed['port']}" : "");
+    $path = $parsed['path'] ?? '/';
 
-    if( $relative_url[0] == '/' )
+    if( substr((string)$relative_url, 0, 1) == '/' )
     {
         return $base_url . ResolvePath($relative_url);
     }

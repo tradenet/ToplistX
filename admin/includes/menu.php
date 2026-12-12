@@ -3,7 +3,7 @@
 <div style="background-image: url(images/logo-bg.png); clear: left;">
   <div style="float: left"><a href="index.php"><img src="images/logo.png" border="0" width="119" height="28" alt="ToplistX" /></a></div>  
   <div id="logout">
-  <a href="index.php?r=tlxLogOut" onclick="return confirm('Are you sure you want to log out?')"><img src="images/logout.png" border="0" alg="Log Out"></a>
+  <a href="index.php?r=tlxLogOut&amp;csrf_token=<?php echo urlencode(CsrfToken()); ?>" onclick="return confirm('Are you sure you want to log out?')"><img src="images/logout.png" border="0" alg="Log Out"></a>
   </div>
   <div style="clear: both;"></div>
 </div>
@@ -31,7 +31,7 @@ $pending_comments = number_format($DB->Count('SELECT COUNT(*) FROM `tlx_account_
     <div class="subMenu">
       <a href="index.php?r=tlxShPages">Manage Pages</a>
       <a href="index.php?r=tlxShPageTemplates">Edit Templates</a>
-      <a href="index.php?r=tlxShPagesRecompile" class="window {title: 'Recompile TGP Templates', height: 300}">Recompile Page Templates</a>
+      <a href="index.php?r=tlxShPagesRecompile&amp;csrf_token=<?php echo urlencode(CsrfToken()); ?>" class="window {title: 'Recompile TGP Templates', height: 300}">Recompile Page Templates</a>
       <a href="" onclick="return rebuildPages()">Rebuild Pages</a>
     </div>
   </span>

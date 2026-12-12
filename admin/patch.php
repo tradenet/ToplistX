@@ -23,7 +23,9 @@ $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_nam
 $DB->Connect();
 
 // Check consistency of last_updates
-$last_updates = unserialize(GetValue('last_updates'));
+$last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
+if( !is_array($last_updates) ) $last_updates = array();
+$last_updates += array('hourly' => null, 'daily' => null);
 
 if( $DB->Count('SELECT COUNT(*) FROM `tlx_daily_stats` WHERE `date_stats`=?', array($last_updates['daily'])) )
 {

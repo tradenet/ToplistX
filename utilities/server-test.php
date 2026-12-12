@@ -1,9 +1,4 @@
 <?php
-if( $_GET['a'] == 'phpinfo' )
-{
-    phpinfo();
-    exit;
-}
 
 if( !defined('E_STRICT') ) define('E_STRICT', 2048);
 error_reporting(E_ALL & ~E_NOTICE & ~E_STRICT);
@@ -402,7 +397,7 @@ if( count($server['message']) > 0 ):
 endif;
 ?>
 
-<a href="server-test.php?a=phpinfo" target="iframe" style="color: blue; font-weight: bold">View output of phpinfo()</a>
+<!-- phpinfo() output is in the control panel (Tools menu), for logged-in administrators -->
 
 <br />
 <br />
@@ -495,7 +490,7 @@ function GetServerCapabilities()
             if( $server['php_cli'] )
             {
                 $cli_settings = shell_exec("$env {$server['php_cli']} -r \"echo serialize(array('safe_mode' => ini_get('safe_mode'), 'zend_optimizer' => extension_loaded('Zend Optimizer')));\" 2>/dev/null");
-                $cli_settings = unserialize($cli_settings);
+                $cli_settings = @unserialize((string)$cli_settings, array('allowed_classes' => FALSE));
 
                 if( $cli_settings !== FALSE )
                 {

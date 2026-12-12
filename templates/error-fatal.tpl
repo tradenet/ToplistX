@@ -16,10 +16,12 @@
 <div class="bold">Trace:</div>
 <div style="padding-left: 20px;">{$trace|htmlspecialchars}</div>
 {else}
+{if $file}
 <div class="bold">File:</div>
 <div style="padding-left: 20px;">{$file|htmlspecialchars}</div>
 <div class="bold">Line:</div>
 <div style="padding-left: 20px;">{$line|htmlspecialchars}</div>
+{/if}
 {/if}
 
 </body>

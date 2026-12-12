@@ -26,6 +26,7 @@ require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 $json = new JSON();
 
 set_error_handler('AjaxError');
+set_exception_handler(function($e) { AjaxError(E_USER_ERROR, get_class($e) . ': ' . $e->getMessage(), $e->getFile(), $e->getLine()); });
 
 // Do not allow browsers to cache this script
 header("Expires: Mon, 26 Jul 1990 05:00:00 GMT");
@@ -57,7 +58,11 @@ if( ($error = ValidLogin()) === TRUE )
 {
     $function = Request('r', '');
     
-    if( ValidFunction($function) )
+    if( !CsrfValid($function) )
+    {
+        echo $json->encode(array('status' => JSON_FAILURE, 'message' => 'This request did not come from your control panel; reload the page and try again'));
+    }
+    else if( ValidFunction($function) )
     {
         call_user_func($function);
     }
@@ -485,14 +490,12 @@ function tlxAccountSearch()
     $GLOBALS['_categories_'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', [], 'category_id');
     $GLOBALS['_rejects_'] =& $DB->FetchAll('SELECT * FROM `tlx_rejections` ORDER BY `identifier`', [], 'email_id');
     $out =& GenericSearch('tlx_accounts', 'accounts-search-tr.php', 'AccountSearchSelect', 'AccountItemCallback');
-    $out['html'] = str_replace(array('&quot;', '&#039;'), array('"', "'"), $out['html']);
-    $out['pagelinks'] = str_replace(array('&quot;', '&#039;'), array('"', "'"), $out['pagelinks']);
-    
-    if( extension_loaded('zlib') && !ini_get('zlib.output_compression') )
+    // Compressed only for clients that accept gzip, as a real gzip stream
+    if( extension_loaded('zlib') && !ini_get('zlib.output_compression') && preg_match('~\bgzip\b~i', $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '') )
     {
         header('Content-Encoding: gzip');
-        print("\x1f\x8b\x08\x00\x00\x00\x00\x00");
-        echo gzcompress($json->encode($out), 9);
+        header('Vary: Accept-Encoding');
+        echo gzencode($json->encode($out), 9);
     }
     else
     {
@@ -644,8 +647,8 @@ function AccountItemCallback(&$item)
     global $C, $DB;
     
     $item['tlx_accounts.username'] = $item['username'];
-    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($item['username'])));
-    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_hourly_stats` WHERE `username`=?', array($item['username'])));
+    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($item['username'])) ?: array());
+    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_hourly_stats` WHERE `username`=?', array($item['username'])) ?: array());
     $item['return_percent'] *= 100;
     $item['banner_width'] = ($item['banner_width'] ? $item['banner_width'] : '');
     $item['banner_height'] = ($item['banner_height'] ? $item['banner_height'] : '');
@@ -1028,6 +1031,27 @@ function tlxRejectionTemplateItem(&$item)
     IniParse(html_entity_decode($item['plain']), $item['message'], FALSE);
 }
 
+// Encodes URLs for out.php's u= and adds their us= signature
+function tlxUrlEncode()
+{
+    global $json;
+
+    VerifyAdministrator(TRUE);
+
+    $lines = array();
+    foreach( preg_split('~\r?\n~', (string)Request('urls', '')) as $url )
+    {
+        $url = trim($url);
+
+        if( $url !== '' )
+        {
+            $lines[] = (IsValidHttpUrl($url) ? '' : '# not a valid http(s) URL: ') . urlencode($url) . '&us=' . OutUrlSignature($url);
+        }
+    }
+
+    echo $json->encode(array('status' => JSON_SUCCESS, 'urls' => join("\n", $lines)));
+}
+
 function tlxRegexTest()
 {
     global $json;
@@ -1196,10 +1220,24 @@ function AjaxError($code, $string, $file, $line)
         return;
     }
  
+    // PHP 8.4 warns before every trigger_error(..., E_USER_ERROR); the error itself follows
+    if( $code == E_DEPRECATED && strpos($string, 'Passing E_USER_ERROR to trigger_error()') === 0 )
+    {
+        return TRUE;
+    }
+
     $error = array();
    
     $error['message'] = "$string on line $line of " . basename($file);
     $error['status'] = JSON_FAILURE;
+
+    // Only a logged-in administrator sees details
+    if( empty($_SERVER['REMOTE_USER']) )
+    {
+        $reference = substr(bin2hex(random_bytes(4)), 0, 8);
+        error_log("ToplistX error [$reference]: {$error['message']}");
+        $error['message'] = "An internal error occurred (reference $reference)";
+    }
     
     echo $json->encode($error);
 
