@@ -610,22 +610,22 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
     }
 
     $m = new Mailer();
-    $m->mailer = $C['email_type'];
-    $m->from = $C['from_email'];
-    $m->from_name = $C['from_email_name'];
-    $m->to = $to;
+    $m->mailer = (int)($C['email_type'] ?? MT_PHP);
+    $m->from = (string)($C['from_email'] ?? '');
+    $m->from_name = (string)($C['from_email_name'] ?? '');
+    $m->to = (string)$to;
 
-    switch($C['email_type'])
+    switch($m->mailer)
     {
         case MT_PHP:
             break;
 
         case MT_SENDMAIL:
-            $m->sendmail = $C['mailer'];
+            $m->sendmail = (string)($C['mailer'] ?? '');
             break;
 
         case MT_SMTP:
-            $m->host = $C['mailer'];
+            $m->host = (string)($C['mailer'] ?? '');
             break;
     }
 
@@ -638,9 +638,9 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
     $parsed_template = $t->parse($template);
     IniParse($parsed_template, $message_parts, FALSE);
 
-    $m->subject = $message_parts['subject'];
-    $m->text_body = $message_parts['plain'];
-    $m->html_body = $message_parts['html'];
+    $m->subject = (string)($message_parts['subject'] ?? '');
+    $m->text_body = (string)($message_parts['plain'] ?? '');
+    $m->html_body = (string)($message_parts['html'] ?? '');
 
     return $m->Send();
 }

@@ -647,8 +647,8 @@ function AccountItemCallback(&$item)
     global $C, $DB;
     
     $item['tlx_accounts.username'] = $item['username'];
-    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($item['username'])));
-    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_hourly_stats` WHERE `username`=?', array($item['username'])));
+    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($item['username'])) ?: array());
+    $item = array_merge($item, $DB->Row('SELECT * FROM `tlx_account_hourly_stats` WHERE `username`=?', array($item['username'])) ?: array());
     $item['return_percent'] *= 100;
     $item['banner_width'] = ($item['banner_width'] ? $item['banner_width'] : '');
     $item['banner_height'] = ($item['banner_height'] ? $item['banner_height'] : '');
