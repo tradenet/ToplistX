@@ -142,6 +142,7 @@ while( $account = $DB->NextRow($result) )
     
     // Check if the site URL is working
     $http = new Http();    
+    $http->restrict_targets = FALSE;
     if( $http->Get($account['site_url'], $C['allow_redirect']) )
     {
         $account['html'] = $http->body;

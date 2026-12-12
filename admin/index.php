@@ -303,6 +303,7 @@ function tlxAccountAdd()
     if( $_REQUEST['download_banner'] )
     {
         $http = new Http();
+        $http->restrict_targets = FALSE;
 
         if( $http->Get($_REQUEST['banner_url'], TRUE, $_REQUEST['site_url']) )
         {
@@ -454,6 +455,7 @@ function tlxAccountEdit()
     if( !empty($_REQUEST['download_banner']) )
     {
         $http = new Http();
+        $http->restrict_targets = FALSE;
 
         if( $http->Get($_REQUEST['banner_url'], TRUE, $_REQUEST['site_url']) )
         {

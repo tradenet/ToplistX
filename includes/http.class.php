@@ -76,8 +76,72 @@ class Http
     var $head_request = FALSE;
     var $ip_addresses = array();
 
+    // Fetch only public http(s) addresses on ports 80 and 443.  Control-panel code
+    // that fetches on the administrator's behalf turns this off.
+    var $restrict_targets = TRUE;
+
     function Http()
     {
+    }
+
+    // Returns null if the URL may be fetched, or an error message.  The host must
+    // resolve, and every address it resolves to must be public (no loopback, private,
+    // link-local or reserved ranges).  $ip_address is set to the address to connect
+    // to, so a second DNS lookup cannot swap in another one.
+    static function CheckTarget($url, &$ip_address = null)
+    {
+        global $C;
+
+        $message = 'The URL must be a public http:// or https:// address';
+        $parsed = @parse_url($url);
+
+        if( $parsed === FALSE || !isset($parsed['scheme']) || !isset($parsed['host']) || !in_array(strtolower($parsed['scheme']), array('http', 'https')) )
+        {
+            return $message;
+        }
+
+        // For testing only: allow any host and port
+        if( !empty($C['allow_private_urls']) )
+        {
+            return null;
+        }
+
+        if( isset($parsed['port']) && !in_array((int)$parsed['port'], array(80, 443), TRUE) )
+        {
+            return $message;
+        }
+
+        $host = $parsed['host'];
+        if( filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE )
+        {
+            $addresses = array($host);
+        }
+        else if( function_exists('IsValidHostname') ? IsValidHostname($host) : preg_match('~^[a-z0-9_.-]+$~i', $host) )
+        {
+            $addresses = gethostbynamel($host);
+        }
+        else
+        {
+            return $message;
+        }
+
+        if( empty($addresses) )
+        {
+            return $GLOBALS['HTTP_ERROR'][CURLE_COULDNT_RESOLVE_HOST] ?? 'Could not resolve hostname';
+        }
+
+        foreach( $addresses as $address )
+        {
+            if( filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === FALSE ||
+                filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE) === FALSE )
+            {
+                return $message;
+            }
+        }
+
+        $ip_address = $addresses[0];
+
+        return null;
     }
 
     function Cleanup()
@@ -112,13 +176,13 @@ class Http
     {
         global $http_agents, $http_referers;
         
-        // Prepare for new request
-        unset($this->request_headers);
-        unset($this->response_headers);
-        unset($this->body);
-        unset($this->errstr);
-        unset($this->end_url);
-        unset($this->raw_response_headers);
+        // Prepare for new request (reset, not unset, so reading a result never warns)
+        $this->request_headers = array();
+        $this->response_headers = array();
+        $this->body = '';
+        $this->errstr = '';
+        $this->end_url = $url;
+        $this->raw_response_headers = '';
         $this->redirects = 0;
                 
         // Replace spaces in URL
@@ -168,10 +232,41 @@ class Http
         $this->raw_response_headers = '';
         $this->response_headers = array();
 
+        // Every request, redirects included, goes to a checked address
+        $pinned = null;
+        $this->body = '';
+        $this->raw_response_headers = '';
+        $this->response_headers = array();
+        if( $this->restrict_targets )
+        {
+            if( ($target_error = Http::CheckTarget($url, $pinned)) !== null )
+            {
+                $this->errstr = $target_error;
+                $this->end_url = $url;
+                return FALSE;
+            }
+        }
+        else if( !preg_match('~^https?://~i', $url) )
+        {
+            $this->errstr = $HTTP_ERROR[CURLE_UNSUPPORTED_PROTOCOL];
+            $this->end_url = $url;
+            return FALSE;
+        }
+
         $ch = curl_init();
         
         // Configure curl options
         curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+        curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, FALSE);
+
+        if( $pinned !== null )
+        {
+            $parsed = parse_url($url);
+            $port = $parsed['port'] ?? (strtolower($parsed['scheme']) == 'https' ? 443 : 80);
+            curl_setopt($ch, CURLOPT_RESOLVE, array("{$parsed['host']}:$port:$pinned"));
+        }
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->connect_timeout);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->read_timeout);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER , TRUE);
@@ -199,8 +294,8 @@ class Http
             curl_setopt($ch, CURLOPT_USERPWD, $this->username . ':' . $this->password);
         }
         
-        // Handle HTTP connection through a proxy
-        if( $this->proxy )
+        // Handle HTTP connection through a proxy (the proxy would do its own lookup)
+        if( $this->proxy && !$this->restrict_targets )
         {
             curl_setopt($ch, CURLOPT_PROXY, $this->proxy);
             
@@ -300,15 +395,33 @@ class Http
         if( $this->username ) 
             $this->request_headers['Authorization'] = "Basic " . base64_encode($this->username . ":" . $this->password);
             
-        if( ($parsed_url = parse_url($url)) !== FALSE )
+        if( ($parsed_url = parse_url($url)) !== FALSE && isset($parsed_url['host']) )
         {
             $this->end_url = $url;
             $this->body = '';            
             $this->request_headers['Host'] = $parsed_url['host'];
-            
+
+            $this->response_headers = array();
+
+            // Plain sockets speak only http
+            if( strtolower($parsed_url['scheme'] ?? '') != 'http' )
+            {
+                $this->errstr = $HTTP_ERROR[CURLE_UNSUPPORTED_PROTOCOL];
+                return FALSE;
+            }
+
             $ipaddr = gethostbyname($parsed_url['host']);
 
-            if( $ipaddr == $parsed_url['host'] )
+            if( $this->restrict_targets )
+            {
+                if( ($target_error = Http::CheckTarget($url, $ipaddr)) !== null )
+                {
+                    $this->errstr = $target_error;
+                    return FALSE;
+                }
+            }
+
+            if( $ipaddr == $parsed_url['host'] && filter_var($ipaddr, FILTER_VALIDATE_IP) === FALSE )
             {
                 $this->errstr = $HTTP_ERROR[CURLE_COULDNT_RESOLVE_HOST];
                 return FALSE;

@@ -1778,10 +1778,10 @@ function RelativeToAbsolute($start_url, $relative_url)
     }
 
     $parsed = parse_url($start_url);
-    $base_url = "{$parsed['scheme']}://{$parsed['host']}" . ($parsed['port'] ? ":{$parsed['port']}" : "");
-    $path = $parsed['path'];
+    $base_url = "{$parsed['scheme']}://{$parsed['host']}" . (!empty($parsed['port']) ? ":{$parsed['port']}" : "");
+    $path = $parsed['path'] ?? '/';
 
-    if( $relative_url[0] == '/' )
+    if( substr((string)$relative_url, 0, 1) == '/' )
     {
         return $base_url . ResolvePath($relative_url);
     }
