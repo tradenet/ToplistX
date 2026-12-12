@@ -63,3 +63,18 @@ See `SECURITY-PLAN.md` for the full list. Things to know when you update a live 
 - **Rating and click cookies** are now JSON. Old cookies are ignored, so a visitor may be able to rate a site once more after the update.
 - **Errors.** Visitors see a short reference instead of error details; look the reference up in the web server's error log. Logged-in administrators still see details.
 - **phpinfo()** is no longer available from `utilities/server-test.php`; use Settings > phpinfo() Function in the control panel.
+
+## Upgrading: Security Phase 3
+
+- **Utilities run from the command line only.** In a browser they do nothing. From the folder where ToplistX is installed:
+  - `php utilities/reset-access.php --confirm` restores the "administrator" login with a new password.
+  - `php utilities/reset-install.php --confirm` deletes every table and setting.
+  - `php utilities/mysql-change.php --host=localhost --user=NAME --database=NAME` changes the database login; it asks for the password.
+  - `php utilities/arp-convert.php /path/to/arp --confirm` (or `arphp-convert.php`) imports AutoRank data, replacing the current accounts, categories and pages.
+- **Delete old utility copies from `admin/`.** The control panel refuses to run while an old copy of one of these scripts is in `admin/`. The `utilities/` folder itself may stay.
+- **`admin/patch.php`** needs you to be logged in to the control panel first (or run it with `php admin/patch.php`).
+- **`server-test.php`** is for checking a server before installing. It refuses to run once ToplistX is installed; delete it after use.
+- **Referrer cookies are signed.** Clicks are credited to the account that sent the visitor only if `in.php` set the cookie after this update. Cookies set before it are ignored, so referral clicks may read low for up to a day. Changing the secret key has the same effect.
+- **Password reset** no longer says whether an address has an account. If you customised `templates/accounts-password-reset-confirm.tpl`, change "Your account has been located" to match.
+- **Captcha codes** can be tried once; after a wrong answer the visitor gets a new image.
+- **Fresh installs** work before Global Settings is saved, and `image.php`, the built-in backup and restore, and `patch.php` work on PHP 8 again.
