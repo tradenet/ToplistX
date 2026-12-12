@@ -650,7 +650,7 @@ function IsEmptyString(&$string)
     return FALSE;
 }
 
-function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data)
+function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data, $on_edit_only = FALSE)
 {
     global $DB;
 
@@ -660,6 +660,12 @@ function UserDefinedUpdate($table, $defs_table, $key_name, $key_value, &$data)
 
     foreach( $fields as $field )
     {
+        // Account holders may only change the fields offered on the edit form
+        if( $on_edit_only && empty($field['on_edit']) )
+        {
+            continue;
+        }
+
         // Handle unchecked checkboxes
         if( $field['type'] == FT_CHECKBOX && !isset($data[$field['name']]) )
         {
@@ -1054,8 +1060,11 @@ function SafeFilename($filename, $must_exist = TRUE)
 {
     global $L;
 
-    $unsafe_exts = array('php', 'php3', 'php4', 'php5', 'cgi', 'pl', 'exe', 'js');
+    // Only these kinds of files are ever read or written by name
+    $safe_exts = array('tpl', 'css', 'txt', 'sql', 'bak', 'ttf', 'gif', 'jpg', 'jpeg', 'png');
     $path_info = pathinfo($filename);
+    $basename = $path_info['basename'] ?? '';
+    $extension = strtolower($path_info['extension'] ?? '');
 
     if( $must_exist && !file_exists($filename) )
         trigger_error("{$L['NOT_A_FILE']}: $filename", E_USER_ERROR);
@@ -1063,13 +1072,20 @@ function SafeFilename($filename, $must_exist = TRUE)
     if( is_dir($filename) )
         trigger_error("{$L['NOT_A_FILE']}: $filename", E_USER_ERROR);
 
-    if( strstr($filename, '..') != FALSE || strstr($filename, '|') != FALSE || strstr($filename, ';') != FALSE)
-        trigger_error("{$L['UNSAFE_FILENAME']}: $file", E_USER_ERROR);
+    if( strstr($filename, '..') !== FALSE || strpbrk($filename, "|;\0\\") !== FALSE || $basename === '' || $basename[0] == '.' )
+        trigger_error("{$L['UNSAFE_FILENAME']}: $filename", E_USER_ERROR);
 
-    if( in_array($path_info['extension'], $unsafe_exts) )
+    if( !in_array($extension, $safe_exts) )
         trigger_error("{$L['UNSAFE_FILE_EXTENSION']}: $filename", E_USER_ERROR);
 
     return $filename;
+}
+
+// Account columns an account holder may change from the edit form
+function AccountEditableColumns()
+{
+    return array('email', 'site_url', 'domain', 'banner_url', 'banner_url_local', 'banner_height', 'banner_width',
+                 'title', 'description', 'keywords', 'category_id');
 }
 
 function FileReadLine($file)

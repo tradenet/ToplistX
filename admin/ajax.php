@@ -795,59 +795,81 @@ function tlxAccountEditProcess()
 
     if( $_REQUEST['w'] == 'reject' )
     {
+        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_REQUEST['username']));
+        $edits = $account ? @unserialize(base64_decode((string)$account['edit_data']), array('allowed_classes' => FALSE)) : FALSE;
+        if( is_array($edits) && !empty($edits['banner_pending']) && is_string($edits['banner_pending']) && preg_match('~^pending-[a-f0-9]+\.(gif|jpg|png)$~', $edits['banner_pending']) )
+        {
+            @unlink("{$C['banner_dir']}/{$edits['banner_pending']}");
+        }
+
         $DB->Update('UPDATE `tlx_accounts` SET `edited`=0,`edit_data`=NULL WHERE `username`=?', array($_REQUEST['username']));
     }
     else if( $_REQUEST['w'] == 'approve' )
     {        
         $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_REQUEST['username']));
-        $edits = unserialize(base64_decode($account['edit_data']));
-        
-        if( $edits )
-        {
-            if( $edits['banner_data'] )
-            {
-                $parsed = parse_url($edits['banner_url_local']);
-                
-                if( $parsed !== FALSE )
-                {
-                    $banner_file = SafeFilename("{$C['banner_dir']}/".basename($parsed['path']), FALSE);
-                    FileWrite($banner_file, $edits['banner_data']);
-                }
-                
-                unset($edits['banner_data']);
-            }
-            
-			$user_fields = $DB->GetColumns('tlx_account_fields');
-            $default_updates = array("`edited`=?", "`edit_data`=?");
-            $default_updates_binds = array(0, null);
-            $user_updates = array();
-            $user_updates_binds = array();
-            foreach( $edits as $name => $value )
-            {
-                $name = str_replace('`', '\`', $name);
-                $value = mysql_real_escape_string($value, $DB->handle);
+        $edits = $account ? @unserialize(base64_decode((string)$account['edit_data']), array('allowed_classes' => FALSE)) : FALSE;
 
-                if( in_array($name, $user_fields) )
+        if( is_array($edits) )
+        {
+            $default_updates = array('`edited`=?', '`edit_data`=?');
+            $default_updates_binds = array(0, null);
+
+            // The hosted banner copy is worked out here; edit data never names a file
+            $banner_ext = null;
+            $banner_bytes = null;
+            if( !empty($edits['banner_pending']) && is_string($edits['banner_pending']) && preg_match('~^pending-[a-f0-9]+\.(gif|jpg|png)$~', $edits['banner_pending'], $m) &&
+                is_file("{$C['banner_dir']}/{$edits['banner_pending']}") )
+            {
+                $banner_ext = $m[1];
+                $banner_bytes = file_get_contents("{$C['banner_dir']}/{$edits['banner_pending']}");
+                @unlink("{$C['banner_dir']}/{$edits['banner_pending']}");
+            }
+            else if( !empty($edits['banner_data']) && is_string($edits['banner_data']) )
+            {
+                // Edits saved by older versions carry the banner bytes
+                $info = @getimagesizefromstring($edits['banner_data']);
+                if( $info !== FALSE && isset($GLOBALS['IMAGE_EXTENSIONS'][$info[2]]) && $GLOBALS['IMAGE_EXTENSIONS'][$info[2]] !== '' )
                 {
-                    $user_updates[] = "`$name`=?";
-                    $user_updates_binds[] = $value;
+                    $banner_ext = $GLOBALS['IMAGE_EXTENSIONS'][$info[2]];
+                    $banner_bytes = $edits['banner_data'];
                 }
-                else
+            }
+
+            if( $banner_bytes !== null && $C['host_banners'] )
+            {
+                FileWrite(SafeFilename("{$C['banner_dir']}/{$account['username']}.$banner_ext", FALSE), $banner_bytes);
+                $edits['banner_url_local'] = "{$C['banner_url']}/{$account['username']}.$banner_ext";
+            }
+            else if( isset($edits['banner_url']) && $edits['banner_url'] == $account['banner_url'] )
+            {
+                $edits['banner_url_local'] = $account['banner_url_local'];
+            }
+            else
+            {
+                $edits['banner_url_local'] = '';
+            }
+
+            foreach( AccountEditableColumns() as $name )
+            {
+                if( array_key_exists($name, $edits) && (is_scalar($edits[$name]) || $edits[$name] === null) )
                 {
                     $default_updates[] = "`$name`=?";
-                    $default_updates_binds[] = $value;
+                    $default_updates_binds[] = $edits[$name];
                 }
             }
 
-            $user_updates_binds[] = $_REQUEST['username'];
-            $default_updates_binds[] = $_REQUEST['username'];
-
-            if( count($user_updates) )
-            {
-                $DB->Update('UPDATE `tlx_account_fields` SET ' . join(',', $user_updates) . ' WHERE `username`=?', $user_updates_binds);
-            }
-
+            $default_updates_binds[] = $account['username'];
             $DB->Update('UPDATE `tlx_accounts` SET ' . join(',', $default_updates) . ' WHERE `username`=?', $default_updates_binds);
+
+            // User defined fields: only those offered on the edit form
+            foreach( $edits as $name => $value )
+            {
+                if( !is_scalar($value) && $value !== null )
+                {
+                    unset($edits[$name]);
+                }
+            }
+            UserDefinedUpdate('tlx_account_fields', 'tlx_account_field_defs', 'username', $account['username'], $edits, TRUE);
         }
     }
         
