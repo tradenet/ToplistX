@@ -40,17 +40,18 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
     $datetime = "$today-$this_hour";
 
 
-    // Connect to database
+    // Connect to database (errors are checked, not thrown)
+    mysqli_report(MYSQLI_REPORT_OFF);
     $db_link = @mysqli_connect($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
     if (!$db_link) {
-        die(mysqli_connect_error());
+        InDatabaseError(null);
     }
 
 
     if( !$C['using_cron'] )
     {
         // Check if it is time for a page rebuild
-        $result = @mysqli_query($db_link, "SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_rebuild'") or die(mysqli_error($db_link));
+        $result = @mysqli_query($db_link, "SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_rebuild'") or InDatabaseError($db_link);
         list($last_rebuild) = mysqli_fetch_row($result);
         mysqli_free_result($result);
 
@@ -60,7 +61,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         }
 
         // Check if it is time for a daily or hourly update
-        $result = @mysqli_query($db_link, "SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_updates'") or die(mysqli_error($db_link));
+        $result = @mysqli_query($db_link, "SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_updates'") or InDatabaseError($db_link);
         list($last_updates) = mysqli_fetch_row($result);
         $last_updates = @unserialize((string)$last_updates, array('allowed_classes' => FALSE));
         if( !is_array($last_updates) ) $last_updates = array();
@@ -82,13 +83,13 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
     // Get account from cookie
  if( isset($_GET['d']) )
     {
-        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `domain`=?', array($_GET['d']))) or die(mysqli_error($db_link));
+        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `domain`=?', array($_GET['d']))) or InDatabaseError($db_link);
     }
 
     // Get account by username
     else if( isset($_GET['id']) )
     {
-        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_GET['id']))) or die(mysqli_error($db_link));
+        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `username`=?', array($_GET['id']))) or InDatabaseError($db_link);
     }
 
     // Get account by HTTP_REFERER
@@ -104,7 +105,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
 
                 if( !empty($domain) )
                 {
-                    $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `domain`=?', array($domain))) or die(mysqli_error($db_link));
+                    $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_accounts` WHERE `domain`=?', array($domain))) or InDatabaseError($db_link);
                 }
             }
             else
@@ -120,10 +121,10 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         else
         {
             // Handle no referrer (bookmarker)
-            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_bookmarker_stats` SET `visits`=`visits`+1 WHERE `date_stats`=?', array($today))) or die(mysqli_error($db_link));
+            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_bookmarker_stats` SET `visits`=`visits`+1 WHERE `date_stats`=?', array($today))) or InDatabaseError($db_link);
             if( @mysqli_affected_rows($db_link) == 0 )
             {
-                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_bookmarker_stats` VALUES (?,?)', array($today, 1))) or die(mysqli_error($db_link));
+                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_bookmarker_stats` VALUES (?,?)', array($today, 1))) or InDatabaseError($db_link);
             }
 
             return;
@@ -163,7 +164,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         // GeoIP lookup
         $long_ip = sprintf('%u', ip2long($_SERVER['REMOTE_ADDR']));
         $geoip = array('country' => 'XX'); // Default country code
-        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_ip2country` WHERE `ip_end` >= ?', array($long_ip))) or die(mysqli_error($db_link));
+        $result = @mysqli_query($db_link, prepare_query($db_link, 'SELECT * FROM `tlx_ip2country` WHERE `ip_end` >= ?', array($long_ip))) or InDatabaseError($db_link);
         if( $result )
         {
             $geoip_result = @mysqli_fetch_assoc($result);
@@ -180,18 +181,18 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
 
         // Track referring URLs
         $_SERVER['HTTP_REFERER'] = empty($_SERVER['HTTP_REFERER']) ? '-' : $_SERVER['HTTP_REFERER'];
-        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_referrer_stats` SET `raw_in`=`raw_in`+1 WHERE `username`=? AND `referrer`=?', array($account['username'], $_SERVER['HTTP_REFERER']))) or die(mysqli_error($db_link));
+        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_referrer_stats` SET `raw_in`=`raw_in`+1 WHERE `username`=? AND `referrer`=?', array($account['username'], $_SERVER['HTTP_REFERER']))) or InDatabaseError($db_link);
         if( @mysqli_affected_rows($db_link) == 0 )
         {
-            @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_referrer_stats` VALUES (?,?,?)', array($account['username'], $_SERVER['HTTP_REFERER'], 1))) or die(mysqli_error($db_link));
+            @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_referrer_stats` VALUES (?,?,?)', array($account['username'], $_SERVER['HTTP_REFERER'], 1))) or InDatabaseError($db_link);
         }
 
 
         // Update the IP log
-        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_ip_log_in` SET `raw_in`=`raw_in`+1,`last_visit`=NOW() WHERE `username`=? AND `ip_address`=?', array($account['username'], $long_ip))) or die(mysqli_error($db_link));
+        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_ip_log_in` SET `raw_in`=`raw_in`+1,`last_visit`=NOW() WHERE `username`=? AND `ip_address`=?', array($account['username'], $long_ip))) or InDatabaseError($db_link);
         if( @mysqli_affected_rows($db_link) == 0 )
         {
-            @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_ip_log_in` VALUES (?,?,?,?,?,NOW())', array($account['username'], $long_ip, 1, $proxy, $robot))) or die(mysqli_error($db_link));
+            @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_ip_log_in` VALUES (?,?,?,?,?,NOW())', array($account['username'], $long_ip, 1, $proxy, $robot))) or InDatabaseError($db_link);
         }
         else
         {
@@ -202,36 +203,36 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         if( $raw_click )
         {
             @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_hourly_stats` SET #=#+1,`raw_in_total`=`raw_in_total`+1 WHERE `username`=?',
-                                       array("raw_in_$this_hour", "raw_in_$this_hour", $account['username']))) or die(mysqli_error($db_link));
+                                       array("raw_in_$this_hour", "raw_in_$this_hour", $account['username']))) or InDatabaseError($db_link);
 
             @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_country_stats` SET `raw_in`=`raw_in`+1 WHERE `username`=? AND `country`=?',
-                                       array($account['username'], $geoip['country']))) or die(mysqli_error($db_link));
+                                       array($account['username'], $geoip['country']))) or InDatabaseError($db_link);
 
             if( @mysqli_affected_rows($db_link) == 0 )
             {
-                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_country_stats` VALUES (?,?,?,?,?,?,?)', array($account['username'], $geoip['country'], 1, 1, 0, 0, 0))) or die(mysqli_error($db_link));
+                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_country_stats` VALUES (?,?,?,?,?,?,?)', array($account['username'], $geoip['country'], 1, 1, 0, 0, 0))) or InDatabaseError($db_link);
             }
 
-            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_country_stats` SET `raw_in`=`raw_in`+1 WHERE `country`=?', array($geoip['country']))) or die(mysqli_error($db_link));
+            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_country_stats` SET `raw_in`=`raw_in`+1 WHERE `country`=?', array($geoip['country']))) or InDatabaseError($db_link);
         }
         else
         {
             @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_hourly_stats` SET #=#+1,#=#+1,`raw_in_total`=`raw_in_total`+1,`unique_in_total`=`unique_in_total`+1 WHERE `username`=?',
-                                       array("raw_in_$this_hour", "raw_in_$this_hour", "unique_in_$this_hour", "unique_in_$this_hour", $account['username']))) or die(mysqli_error($db_link));
+                                       array("raw_in_$this_hour", "raw_in_$this_hour", "unique_in_$this_hour", "unique_in_$this_hour", $account['username']))) or InDatabaseError($db_link);
 
             @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_account_country_stats` SET `raw_in`=`raw_in`+1,`unique_in`=`unique_in`+1 WHERE `username`=? AND `country`=?',
-                                       array($account['username'], $geoip['country']))) or die(mysqli_error($db_link));
+                                       array($account['username'], $geoip['country']))) or InDatabaseError($db_link);
 
             if( @mysqli_affected_rows($db_link) == 0 )
             {
-                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_country_stats` VALUES (?,?,?,?,?,?,?)', array($account['username'], $geoip['country'], 1, 1, 0, 0, 0))) or die(mysqli_error($db_link));
+                @mysqli_query($db_link, prepare_query($db_link, 'INSERT INTO `tlx_account_country_stats` VALUES (?,?,?,?,?,?,?)', array($account['username'], $geoip['country'], 1, 1, 0, 0, 0))) or InDatabaseError($db_link);
             }
 
-            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_country_stats` SET `raw_in`=`raw_in`+1,`unique_in`=`unique_in`+1 WHERE `country`=?', array($geoip['country']))) or die(mysqli_error($db_link));
+            @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_country_stats` SET `raw_in`=`raw_in`+1,`unique_in`=`unique_in`+1 WHERE `country`=?', array($geoip['country']))) or InDatabaseError($db_link);
         }
 
 
-        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_accounts` SET `inactive`=0 WHERE `username`=?', array($account['username']))) or die(mysqli_error($db_link));
+        @mysqli_query($db_link, prepare_query($db_link, 'UPDATE `tlx_accounts` SET `inactive`=0 WHERE `username`=?', array($account['username']))) or InDatabaseError($db_link);
         // TODO: Check maximum clicks from an IP address (maybe only hourly?)
         // TODO: Reject clicks from specified countries
 
@@ -273,6 +274,19 @@ else
         header("Location: {$C['forward_url']}", true, $C['redirect_code']);
     }
     return;
+}
+
+// Log a database error and stop, without showing details to the visitor
+function InDatabaseError($db_link)
+{
+    error_log('ToplistX in.php database error: ' . ($db_link ? mysqli_error($db_link) : mysqli_connect_error()));
+
+    if( !headers_sent() )
+    {
+        header('HTTP/1.0 500 Internal Server Error');
+    }
+
+    exit;
 }
 
 function prepare_query($db_link, $query, $binds)

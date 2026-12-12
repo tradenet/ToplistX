@@ -26,6 +26,7 @@ require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 $json = new JSON();
 
 set_error_handler('AjaxError');
+set_exception_handler(function($e) { AjaxError(E_USER_ERROR, get_class($e) . ': ' . $e->getMessage(), $e->getFile(), $e->getLine()); });
 
 // Do not allow browsers to cache this script
 header("Expires: Mon, 26 Jul 1990 05:00:00 GMT");
@@ -1219,10 +1220,24 @@ function AjaxError($code, $string, $file, $line)
         return;
     }
  
+    // PHP 8.4 warns before every trigger_error(..., E_USER_ERROR); the error itself follows
+    if( $code == E_DEPRECATED && strpos($string, 'Passing E_USER_ERROR to trigger_error()') === 0 )
+    {
+        return TRUE;
+    }
+
     $error = array();
    
     $error['message'] = "$string on line $line of " . basename($file);
     $error['status'] = JSON_FAILURE;
+
+    // Only a logged-in administrator sees details
+    if( empty($_SERVER['REMOTE_USER']) )
+    {
+        $reference = substr(bin2hex(random_bytes(4)), 0, 8);
+        error_log("ToplistX error [$reference]: {$error['message']}");
+        $error['message'] = "An internal error occurred (reference $reference)";
+    }
     
     echo $json->encode($error);
 

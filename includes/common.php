@@ -29,6 +29,7 @@ error_reporting(E_ALL & ~E_NOTICE);
 @set_time_limit(0);
 @ini_set('pcre.backtrack_limit', 1000000); // PHP 5 sets limits when running regex on large strings, so increase the default
 set_error_handler('Error');
+set_exception_handler('UncaughtException');
 // set_magic_quotes_runtime removed in PHP 5.4
 date_default_timezone_set('America/Chicago');
 register_shutdown_function('Shutdown');
@@ -1262,6 +1263,20 @@ function Shutdown(): void
     }
 }
 
+// May error details be shown to whoever made this request?
+function ShowErrorDetails()
+{
+    return php_sapi_name() == 'cli' ||
+           !empty($_SERVER['REMOTE_USER']) && defined('ToplistX') ||
+           basename($_SERVER['SCRIPT_NAME'] ?? '') == 'install.php';
+}
+
+// Uncaught exceptions (mysqli throws them) are reported like errors
+function UncaughtException($e)
+{
+    Error(E_USER_ERROR, get_class($e) . ': ' . $e->getMessage(), $e->getFile(), $e->getLine());
+}
+
 function Error($code, $string, $file, $line)
 {
     global $C;
@@ -1271,6 +1286,12 @@ function Error($code, $string, $file, $line)
     if( $reporting == 0 || !($code & $reporting) )
     {
         return;
+    }
+
+    // PHP 8.4 warns before every trigger_error(..., E_USER_ERROR); the error itself follows
+    if( $code == E_DEPRECATED && strpos($string, 'Passing E_USER_ERROR to trigger_error()') === 0 )
+    {
+        return TRUE;
     }
 
     $sapi = php_sapi_name();
@@ -1294,6 +1315,24 @@ function Error($code, $string, $file, $line)
             continue;
 
         $trace .= "{$tracefile['function']} in " . basename($tracefile['file']) . " on line {$tracefile['line']}<br />";
+    }
+
+    // Details go to the log; only a logged-in administrator, the installer and the
+    // command line see them.  Visitors get a reference to look up in the log.
+    if( $sapi != 'cli' && !ShowErrorDetails() )
+    {
+        $reference = substr(bin2hex(random_bytes(4)), 0, 8);
+        error_log("ToplistX error [$reference]: $string in $file on line $line; " . str_replace('<br />', '; ', $trace));
+
+        if( !headers_sent() )
+        {
+            header('HTTP/1.0 500 Internal Server Error');
+        }
+
+        $string = "An internal error occurred.  If it keeps happening, please tell the site administrator (reference $reference).";
+        $trace = '';
+        $file = '';
+        $line = '';
     }
 
     if( $sapi != 'cli' )
