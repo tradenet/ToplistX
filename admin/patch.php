@@ -22,6 +22,21 @@ require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
 $DB->Connect();
 
+// Schema changes may only be run by a logged-in administrator (or from the command line)
+if( php_sapi_name() != 'cli' )
+{
+    require_once("{$GLOBALS['BASE_DIR']}/includes/template.class.php");
+
+    if( ValidLogin() !== TRUE )
+    {
+        http_response_code(403);
+        echo "Access denied: log in to the control panel as an administrator first, then load this page again.";
+        exit;
+    }
+
+    VerifyAdministrator();
+}
+
 // Check consistency of last_updates
 $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
 if( !is_array($last_updates) ) $last_updates = array();

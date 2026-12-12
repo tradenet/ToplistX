@@ -13,10 +13,33 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Command line only. This replaces every account, category, page and template
+// with the data from the old installation:
+//     php utilities/arp-convert.php /full/path/to/old/cgi-bin/directory --confirm
+if( PHP_SAPI !== 'cli' )
+{
+    http_response_code(404);
+    exit;
+}
+
+$cli_args = array_slice($argv ?? array(), 1);
+$cli_confirmed = in_array('--confirm', $cli_args, true);
+$cli_args = array_values(array_diff($cli_args, array('--confirm')));
+
+if( count($cli_args) != 1 || !$cli_confirmed )
+{
+    fwrite(STDERR, "Usage: php " . ($argv[0] ?? 'utilities/arp-convert.php') . " /path/to/directory/with/arp.pl --confirm\n" .
+                   "This deletes the current ToplistX accounts, categories and pages and imports the old data.\n");
+    exit(1);
+}
+
+$_SERVER += array('HTTP_HOST' => 'localhost', 'REQUEST_URI' => '/admin/', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_USER_AGENT' => 'cli', 'REQUEST_METHOD' => 'GET');
+chdir(dirname(__DIR__) . '/admin');
+
 if( !is_file('scanner.php') )
 {
-    echo "This file must be located in the admin directory of your ToplistX installation";
-    exit;
+    fwrite(STDERR, "Keep this file in the utilities (or admin) directory of your ToplistX installation\n");
+    exit(1);
 }
 
 
@@ -88,7 +111,6 @@ require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 SetupRequest();
 
 // Set safe defaults for common request keys to avoid undefined index notices (PHP 8.2)
-$_REQUEST['r'] = $_REQUEST['r'] ?? '';
 $_REQUEST['directory'] = $_REQUEST['directory'] ?? '';
 
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
@@ -98,22 +120,9 @@ $DB->Update('SET `wait_timeout`=86400');
 
 @set_time_limit(0);
 
-$from_shell = FALSE;
-if( php_sapi_name() == 'cli' )
-{
-    $_REQUEST['r'] = 'ConvertData';
-    $_REQUEST['directory'] = $_SERVER['argv'][1];
-    $from_shell = TRUE;
-}
-
-if( isset($_REQUEST['r']) )
-{
-    call_user_func($_REQUEST['r']);
-}
-else
-{
-    DisplayMain();
-}
+$from_shell = TRUE;
+$_REQUEST['directory'] = $cli_args[0];
+ConvertData();
 
 $DB->Disconnect();
 

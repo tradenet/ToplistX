@@ -1,4 +1,17 @@
 <?php
+// Server check to run BEFORE installing ToplistX. Upload it to the folder you
+// will install into, open it in a browser, then delete it. It refuses to run
+// next to a ToplistX installation that has already been set up.
+
+foreach( array(__DIR__ . '/includes/config.php', dirname(__DIR__) . '/includes/config.php') as $tlx_config )
+{
+    if( is_file($tlx_config) && preg_match('~\$C\[\'db_username\'\]\s*=\s*\'[^\']+\'~', (string)@file_get_contents($tlx_config)) )
+    {
+        http_response_code(404);
+        echo "ToplistX is already installed here. Delete server-test.php from your server.";
+        exit;
+    }
+}
 
 if( !defined('E_STRICT') ) define('E_STRICT', 2048);
 error_reporting(E_ALL & ~E_NOTICE & ~E_STRICT);
@@ -230,49 +243,57 @@ You can be setup and running with a fully compatible and scalable system in a ma
     <td valign="top">
       <?php
 
-      if( $_POST['user'] && $_POST['host'] )
+      $db_user = is_string($_POST['user'] ?? null) ? $_POST['user'] : '';
+      $db_pass = is_string($_POST['pass'] ?? null) ? $_POST['pass'] : '';
+      $db_name = is_string($_POST['db'] ?? null) ? $_POST['db'] : '';
+      $db_host = is_string($_POST['host'] ?? null) ? $_POST['host'] : 'localhost';
+
+      if( $db_user !== '' && $db_host !== '' )
       {
-          $dbh = @mysql_connect($_POST['host'], $_POST['user'], $_POST['pass']);
+          mysqli_report(MYSQLI_REPORT_OFF);
+          $dbh = @mysqli_connect($db_host, $db_user, $db_pass);
 
           if( $dbh )
           {
-              if( @mysql_select_db($_POST['db']) )
+              if( @mysqli_select_db($dbh, $db_name) )
               {
-                  $result = mysql_query('SELECT VERSION()');
-                  $row = mysql_fetch_row($result);
-                  $mysql_version = $row[0];
+                  $result = mysqli_query($dbh, 'SELECT VERSION()');
+                  $row = $result ? mysqli_fetch_row($result) : array('0.0.0');
+                  $mysql_version = (string)$row[0];
 
                   preg_match('~^(\d+)\.(\d+)\.(\d+)~', $mysql_version, $matches);
-                  list($a, $b, $c) = array($matches[1], $matches[2], $matches[3]);
+                  list($a, $b, $c) = array((int)($matches[1] ?? 0), (int)($matches[2] ?? 0), (int)($matches[3] ?? 0));
 
                   if( $a > 4 || ($a == 4 && ($b > 0 || $c > 3)) )
                   {
-                      @mysql_query('CREATE TABLE `tlx_test_script_db` ( `tester` INT )');
-                      if( @mysql_query('LOCK TABLES `tlx_test_script_db` WRITE') )
+                      @mysqli_query($dbh, 'CREATE TABLE `tlx_test_script_db` ( `tester` INT )');
+                      if( @mysqli_query($dbh, 'LOCK TABLES `tlx_test_script_db` WRITE') )
                       {
-                          echo "<div class=\"passed\">MySQL version $mysql_version installed - ok</div>";
+                          echo "<div class=\"passed\">MySQL version " . htmlspecialchars($mysql_version) . " installed - ok</div>";
                       }
                       else
                       {
-                          echo "<div class=\"failed\">MySQL LOCK TABLES privilege not enabled: " . mysql_error() . "</div>";
+                          echo "<div class=\"failed\">MySQL LOCK TABLES privilege not enabled: " . htmlspecialchars(mysqli_error($dbh)) . "</div>";
                       }
 
-                      @mysql_query('UNLOCK TABLES');
-                      @mysql_query('DROP TABLE `tlx_test_script_db`');
+                      @mysqli_query($dbh, 'UNLOCK TABLES');
+                      @mysqli_query($dbh, 'DROP TABLE `tlx_test_script_db`');
                   }
                   else
                   {
-                      echo "<div class=\"failed\">MySQL version $mysql_version installed<br />Version 4.0.4 or newer is required for this software</div>";
+                      echo "<div class=\"failed\">MySQL version " . htmlspecialchars($mysql_version) . " installed<br />Version 4.0.4 or newer is required for this software</div>";
                   }
               }
               else
               {
-                  echo "<div class=\"failed\">Could not select database '" . htmlspecialchars($_POST['db']) . "': " . mysql_error() . "</div>";
+                  echo "<div class=\"failed\">Could not select database '" . htmlspecialchars($db_name) . "': " . htmlspecialchars(mysqli_error($dbh)) . "</div>";
               }
+
+              mysqli_close($dbh);
           }
           else
           {
-              echo "<div class=\"failed\">Could not connect to MySQL database server: " . mysql_error() . "</div>";
+              echo "<div class=\"failed\">Could not connect to MySQL database server: " . htmlspecialchars(mysqli_connect_error()) . "</div>";
           }
 
           echo "<br />";
@@ -285,10 +306,10 @@ You can be setup and running with a fully compatible and scalable system in a ma
       <br />
 
       <form style="margin: 0; padding: 0;" method="POST" action="server-test.php">
-      Username: <input type="text" name="user" value="<?php echo htmlspecialchars($_POST['user']); ?>" style="margin-left: 1px;"><br />
-      Password: <input type="text" name="pass" value="<?php echo htmlspecialchars($_POST['pass']); ?>" style="margin-left: 4px;"><br />
-      Database: <input type="text" name="db" value="<?php echo htmlspecialchars($_POST['db']); ?>" style="margin-left: 5px;"><br />
-      Hostname: <input type="text" name="host" value="<?php echo (isset($_POST['host']) ? htmlspecialchars($_POST['host']) : 'localhost'); ?>" style="margin-left: 0px;"><br />
+      Username: <input type="text" name="user" value="<?php echo htmlspecialchars($db_user); ?>" style="margin-left: 1px;"><br />
+      Password: <input type="text" name="pass" value="<?php echo htmlspecialchars($db_pass); ?>" style="margin-left: 4px;"><br />
+      Database: <input type="text" name="db" value="<?php echo htmlspecialchars($db_name); ?>" style="margin-left: 5px;"><br />
+      Hostname: <input type="text" name="host" value="<?php echo htmlspecialchars($db_host); ?>" style="margin-left: 0px;"><br />
       <input type="submit" value="Test MySQL" style="margin-left: 64px;">
       </form>
     </td>
@@ -308,7 +329,7 @@ You can be setup and running with a fully compatible and scalable system in a ma
 
           echo "<div class=\"passed\">GD extension version {$gd['GD Version']} is installed - ok</div>" .
                ($gd['FreeType Support'] ? "<div class=\"passed\">Freetype support is installed - ok</div>" : "<div class=\"failed\">Freetype support is not installed; use of TTF fonts will not be available</div>") .
-               ($gd['JPG Support'] ? "<div class=\"passed\">JPEG support is installed - ok</div>" : "<div class=\"failed\">JPG support is not installed; will not be able to read/write JPEG images</div>") .
+               (($gd['JPEG Support'] ?? $gd['JPG Support'] ?? FALSE) ? "<div class=\"passed\">JPEG support is installed - ok</div>" : "<div class=\"failed\">JPG support is not installed; will not be able to read/write JPEG images</div>") .
                ($gd['PNG Support'] ? "<div class=\"passed\">PNG support is installed - ok</div>" : "<div class=\"failed\">PNG support is not installed; will not be able to read/write PNG images</div>");
       }
       else

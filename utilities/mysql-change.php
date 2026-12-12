@@ -13,178 +13,71 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-if( !is_file('scanner.php') )
+// Point ToplistX at a different MySQL database. Command line only:
+//     php utilities/mysql-change.php --host=localhost --user=NAME --database=NAME
+// The password is asked for (or give --password=... to skip the prompt).
+// If you are changing the database name, copy the tables to the new database first.
+
+if( PHP_SAPI !== 'cli' )
 {
-    echo "This file must be located in the admin directory of your ToplistX installation";
+    http_response_code(404);
     exit;
 }
+
+$options = getopt('', array('host:', 'user:', 'password:', 'database:'));
+
+if( empty($options['user']) || empty($options['database']) || !is_string($options['user']) || !is_string($options['database']) )
+{
+    fwrite(STDERR, "Usage: php " . ($argv[0] ?? 'utilities/mysql-change.php') . " [--host=localhost] --user=NAME --database=NAME [--password=PASSWORD]\n");
+    exit(1);
+}
+
+$settings = array('db_hostname' => is_string($options['host'] ?? null) ? $options['host'] : 'localhost',
+                  'db_username' => $options['user'],
+                  'db_password' => is_string($options['password'] ?? null) ? $options['password'] : null,
+                  'db_name' => $options['database']);
+
+if( $settings['db_password'] === null )
+{
+    fwrite(STDOUT, "MySQL password for {$settings['db_username']}: ");
+    if( DIRECTORY_SEPARATOR == '/' ) @shell_exec('stty -echo 2>/dev/null');
+    $settings['db_password'] = rtrim((string)fgets(STDIN), "\r\n");
+    if( DIRECTORY_SEPARATOR == '/' ) @shell_exec('stty echo 2>/dev/null');
+    fwrite(STDOUT, "\n");
+}
+
+$_SERVER += array('HTTP_HOST' => 'localhost', 'REQUEST_URI' => '/admin/', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_USER_AGENT' => 'cli', 'REQUEST_METHOD' => 'GET');
+chdir(dirname(__DIR__) . '/admin');
 
 define('ToplistX', TRUE);
 
 require_once('../includes/common.php');
-require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
-require_once("{$GLOBALS['BASE_DIR']}/includes/template.class.php");
-require_once("{$GLOBALS['BASE_DIR']}/includes/compiler.class.php");
 require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 
-SetupRequest();
+// Test the new connection before saving it
+mysqli_report(MYSQLI_REPORT_OFF);
+$handle = @mysqli_connect($settings['db_hostname'], $settings['db_username'], $settings['db_password'], $settings['db_name']);
 
-// Set safe defaults for common request keys to avoid undefined index notices (PHP 8.2)
-$_REQUEST['db_hostname'] = $_REQUEST['db_hostname'] ?? 'localhost';
-$_REQUEST['db_username'] = $_REQUEST['db_username'] ?? '';
-$_REQUEST['db_password'] = $_REQUEST['db_password'] ?? '';
-$_REQUEST['db_name'] = $_REQUEST['db_name'] ?? '';
-
-$t = new Template();
-$errors = array();
-
-function ChangeMysql()
+if( !$handle )
 {
-    global $errors, $t, $C, $template;
-
-    // Form submitted
-    if( $_SERVER['REQUEST_METHOD'] == 'POST' )
-    {
-        $connection = TestDBConnection();
-
-        if( !$connection )
-        {
-            $t->assign_by_ref('errors', $errors);
-            $t->assign_by_ref('request', $_REQUEST);
-            $t->assign('mode', 'getdb');
-        }
-        else
-        {
-            // Write data to configuration file
-            WriteConfig($_REQUEST);
-            $t->assign('mode', 'done');
-        }
-    }
-
-
-    // Show interface to get new MySQL information
-    else
-    {
-        $_REQUEST['db_hostname'] = 'localhost';
-        $t->assign_by_ref('request', $_REQUEST);
-        $t->assign('mode', 'getdb');
-    }
-
-    echo $t->parse($template);
+    fwrite(STDERR, "Could not connect: " . mysqli_connect_error() . "\nThe settings were not changed.\n");
+    exit(1);
 }
 
-function TestDBConnection()
+$result = mysqli_query($handle, 'SELECT VERSION()');
+$row = $result ? mysqli_fetch_row($result) : array('');
+mysqli_close($handle);
+
+$version = explode('.', (string)$row[0]);
+
+if( (int)$version[0] < 4 )
 {
-    global $errors;
-
-    restore_error_handler();
-
-    $handle = @mysql_connect($_REQUEST['db_hostname'], $_REQUEST['db_username'], $_REQUEST['db_password']);
-
-    if( !$handle )
-    {
-        $errors[] = mysql_error();
-    }
-    else
-    {
-        if( !mysql_select_db($_REQUEST['db_name'], $handle) )
-        {
-            $errors[] = mysql_error($handle);
-        }
-
-        $result = mysql_query("SELECT VERSION()", $handle);
-        $row = mysql_fetch_row($result);
-        mysql_free_result($result);
-
-        $version = explode('.', $row[0]);
-
-        if( $version[0] < 4 )
-        {
-            $errors[] = "This software requires MySQL version 4.0.0 or newer<br />Your server has version {$row[0]} installed.";
-        }
-
-        mysql_close($handle);
-    }
-
-    set_error_handler('Error');
-
-    if( count($errors) )
-    {
-        return FALSE;
-    }
-
-    return TRUE;
+    fwrite(STDERR, "This software requires MySQL version 4.0.0 or newer; the server has version {$row[0]}.\nThe settings were not changed.\n");
+    exit(1);
 }
 
+WriteConfig($settings);
 
-$template = <<<TEMPLATE
-{php}
-require_once("includes/header.php");
-{/php}
-
-<div id="main-content">
-  <div id="centered-content" style="width: 800px;">
-      <div class="heading">
-      <div class="heading-icon">
-        <a href="docs/install.html" target="_blank"><img src="images/help.png" border="0" alt="Help" title="Help"></a>
-      </div>
-      Change MySQL Database Information
-    </div>
-
-      {if \$mode == 'getdb'}
-      <form action="mysql-change.php" method="POST">
-      <div class="margin-bottom margin-top">
-        Please enter your new MySQL database information in the fields below.  If you are changing the database name, make sure that the tables
-        from the old database have already been copied to the new database.
-      </div>
-
-      {if count(\$errors)}
-      <div class="alert margin-bottom">
-        {foreach var=\$error from=\$errors}
-          {\$error|htmlspecialchars}<br />
-        {/foreach}
-        Please double check your MySQL information and try again.
-      </div>
-      {/if}
-
-      <div class="fieldgroup">
-        <label for="db_username" style="width: 300px;">MySQL Username:</label>
-        <input type="text" name="db_username" id="db_username" size="20" value="{\$request.db_username|htmlspecialchars}" />
-      </div>
-
-      <div class="fieldgroup">
-        <label for="db_password" style="width: 300px;">MySQL Password:</label>
-        <input type="text" name="db_password" id="db_password" size="20" value="{\$request.db_password|htmlspecialchars}" />
-      </div>
-
-      <div class="fieldgroup">
-        <label for="db_name" style="width: 300px;">MySQL Database Name:</label>
-        <input type="text" name="db_name" id="db_name" size="20" value="{\$request.db_name|htmlspecialchars}" />
-      </div>
-
-      <div class="fieldgroup">
-        <label for="db_hostname" style="width: 300px;">MySQL Hostname:</label>
-        <input type="text" name="db_hostname" id="db_hostname" size="20" value="{\$request.db_hostname|htmlspecialchars}" />
-      </div>
-
-      <div class="fieldgroup">
-        <label for="" style="width: 300px;"></label>
-        <button type="submit">Submit</button>
-      </div>
-    </form>
-    {else}
-      <div class="notice margin-bottom margin-top">
-      The updated MySQL database information has been saved successfully
-      </div>
-    {/if}
-  </div>
-</div>
-
-
-</body>
-</html>
-TEMPLATE;
-
-ChangeMysql();
-
+echo "The MySQL database information has been saved.\n";
+exit(0);
 ?>

@@ -13,11 +13,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-if( !is_file('scanner.php') )
+// Drop every ToplistX table and empty includes/config.php, so the installer
+// can be run again. ALL DATA IS LOST. Command line only:
+//     php utilities/reset-install.php --confirm
+
+if( PHP_SAPI !== 'cli' )
 {
-    echo "This file must be located in the admin directory of your TGPX installation";
+    http_response_code(404);
     exit;
 }
+
+if( !in_array('--confirm', $argv ?? array(), true) )
+{
+    fwrite(STDERR, "This deletes every ToplistX table and all settings. Nothing can be recovered afterwards.\n" .
+                   "Run it again with --confirm to go ahead:\n" .
+                   "    php " . ($argv[0] ?? 'utilities/reset-install.php') . " --confirm\n");
+    exit(1);
+}
+
+$_SERVER += array('HTTP_HOST' => 'localhost', 'REQUEST_URI' => '/admin/', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_USER_AGENT' => 'cli', 'REQUEST_METHOD' => 'GET');
+chdir(dirname(__DIR__) . '/admin');
 
 define('ToplistX', TRUE);
 
@@ -25,64 +40,28 @@ require_once('../includes/common.php');
 require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
 require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 
-SetupRequest();
+@set_time_limit(0);
 
 $DB = new DB($C['db_hostname'], $C['db_username'], $C['db_password'], $C['db_name']);
 $DB->Connect();
 
-@set_time_limit(0);
+IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
 
-if( $_SERVER['REQUEST_METHOD'] == 'POST' )
+foreach( $tables as $table => $create )
 {
-    ResetInstall();
-}
-else
-{
-    DisplayMain();
+    $DB->Update('DROP TABLE IF EXISTS #', array($table));
 }
 
 $DB->Disconnect();
 
-function ResetInstall()
+FileWrite("{$GLOBALS['BASE_DIR']}/includes/config.php", "<?php\n\$C = array();\n?>");
+
+if( function_exists('opcache_invalidate') )
 {
-    global $DB, $C;
-
-    IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
-
-    foreach( $tables as $table => $create )
-    {
-        $DB->Update('DROP TABLE IF EXISTS #', array($table));
-    }
-
-    FileWrite("{$GLOBALS['BASE_DIR']}/includes/config.php", "<?php\n\$C = array();\n?>");
-
-    echo "Your ToplistX installation has been reset<br />" .
-         "Upload the install.php script and access it through your browser to re-initialize the software";
+    @opcache_invalidate("{$GLOBALS['BASE_DIR']}/includes/config.php", TRUE);
 }
 
-function DisplayMain()
-{
-
-echo <<<OUT
-<html>
-<head>
-  <title>Reset ToplistX Installation</title>
-  <style>
-  body, form, input { font-family: Tahoma; font-size: 9pt; }
-  </style>
-</head>
-<body>
-<center>
-<b>Press the button below to reset your ToplistX installation to it's default state.<br />
-This will delete all of the data and settings that you have configured up to this point.</b>
-<form method="POST" action="reset-install.php" style="margin-top: 20px;" onsubmit="return confirm('Are you sure you want to reset your ToplistX installation?')">
-<input type="submit" value="Reset ToplistX Installation" style="margin-top: 10px;">
-</form>
-</center>
-
-</body>
-</html>
-OUT;
-}
-
+echo "Your ToplistX installation has been reset.\n" .
+     "Open admin/install.php in your browser to set it up again.\n";
+exit(0);
 ?>

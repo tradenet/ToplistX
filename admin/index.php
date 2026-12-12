@@ -13,10 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-if( is_dir('../utilities') )
+// Older copies of the utilities ran in a browser without a login once placed
+// here; the current ones only run from the command line
+foreach( array('arp-convert.php', 'arphp-convert.php', 'reset-access.php', 'reset-install.php', 'mysql-change.php') as $utility )
 {
-    echo "For security purposes, please remove the utilities directory of your ToplistX installation";
-    exit;
+    if( is_file($utility) && strpos((string)@file_get_contents($utility), "PHP_SAPI !== 'cli'") === FALSE )
+    {
+        echo "For security purposes, please delete admin/" . htmlspecialchars($utility) . " from your ToplistX installation";
+        exit;
+    }
 }
 
 
