@@ -4,6 +4,7 @@
 **Codebase:** `/home/gordon/ToplistX`
 **Scope:** Security review of the PHP 8 port (MySQL storage) as of commit `bd8e222`
 **Phase 1 completed:** 2026-12-12 on branch `security-phase1` (Issues 1–6)
+**Phase 2 completed:** 2026-12-12 on branch `security-phase2` (Issues 7–11, plus an Issue 3 follow-up and the e-mail fix from Issue 12)
 **Companions:** `TGPX-Phoenix/SECURITY-PLAN.md`, `LinkX/SECURITY-PLAN.md` and `TradeX/SECURITY-PLAN.md`. ToplistX shares the JMB template compiler, `Http` class, error handler and control-panel layout with TGPX, so several fixes there carry over.
 
 ---
@@ -39,12 +40,12 @@
 | 4 | HIGH | 1 | ✅ | Account edits under review store the whole request; approving one writes an attacker-named file into the banner directory and would apply any column | `accounts.php`, `admin/ajax.php`, `includes/common.php` |
 | 5 | HIGH | 1 | ✅ | Database backups in `data/` protected only by an Apache 2.2 `.htaccess` written at install; open on nginx and Apache 2.4 | `data/`, `admin/install.php`, `admin/index.php` |
 | 6 | HIGH | 1 | ✅ | Logins: unsalted SHA-1 for admins and accounts, no rate limit, predictable session and reset IDs, account sessions that never expire, no cookie flags | `admin/includes/functions.php`, `includes/common.php`, `accounts.php`, `code.php` |
-| 7 | HIGH | 2 | ⬜ | No CSRF protection, every handler accepts GET, and admin requests reach code: config keys, tool paths, language file, restore filename | `admin/index.php`, `admin/ajax.php`, `admin/includes/functions.php` |
-| 8 | MEDIUM | 2 | ⬜ | `unserialize()` of visitor cookies and an admin request field | `out.php`, `rate.php`, `admin/index.php`, others |
-| 9 | MEDIUM | 2 | ⬜ | SSRF from the public sign-up and edit forms: any host and port, and redirects to any curl scheme (`file://`, `gopher://`) | `includes/http.class.php`, `accounts.php` |
-| 10 | MEDIUM | 2 | ⬜ | Open redirects through `out.php?u=` and the admin login's `ref_url` | `out.php`, `admin/index.php` |
-| 11 | MEDIUM | 2 | ⬜ | Errors shown to visitors with SQL text and stack traces; `server-test.php` exposes `phpinfo()` | `includes/common.php`, `includes/mysql.class.php`, `in.php`, `utilities/server-test.php` |
-| 12 | LOW | 3 | ⬜ | PHP 8 breakage: no e-mail is ever sent (`Mailer` properties are private), settings missing until Global Settings is saved, `image.php` uses `mysql_*`, built-in backup calls removed functions | several |
+| 7 | HIGH | 2 | ✅ | No CSRF protection, every handler accepts GET, and admin requests reach code: config keys, tool paths, language file, restore filename | `admin/index.php`, `admin/ajax.php`, `admin/includes/functions.php` |
+| 8 | MEDIUM | 2 | ✅ | `unserialize()` of visitor cookies (the admin case reads the database, see the correction) | `out.php`, `rate.php`, `admin/index.php`, others |
+| 9 | MEDIUM | 2 | ✅ | SSRF from the public sign-up and edit forms: any host and port (the `file://` redirect claim was wrong, see the correction) | `includes/http.class.php`, `accounts.php` |
+| 10 | MEDIUM | 2 | ✅ | Open redirects through `out.php?u=` and the admin login's `ref_url` | `out.php`, `admin/index.php` |
+| 11 | MEDIUM | 2 | ✅ | Errors shown to visitors with SQL text and stack traces; `server-test.php` exposes `phpinfo()` | `includes/common.php`, `includes/mysql.class.php`, `in.php`, `utilities/server-test.php` |
+| 12 | LOW | 3 | ⬜ | PHP 8 breakage: e-mail (fixed in Phase 2), settings missing until Global Settings is saved, undefined template variables, `image.php` uses `mysql_*`, built-in backup calls removed functions | several |
 | 13 | LOW | 3 | ⬜ | Deployment hygiene: config and language files rewritten in place and tracked in git, utilities with no login, unauthenticated `patch.php`, installer config-key injection | `includes/config.php`, `includes/language.php`, `utilities/`, `admin/patch.php`, `admin/install.php` |
 | 14 | LOW | 3 | ⬜ | Smaller items: captcha guessing, e-mail enumeration, missing IP access-list checks, click and rating fraud | several |
 
@@ -143,6 +144,8 @@ Script running as the admin can do anything the control panel can: edit template
 - `rate.php` limits comment names to 100 characters. New `h()` and `hjs()` helpers in `includes/common.php`.
 - Tested: 12 HTTP checks (comment, edited data, referrer, scanner and blacklist lists, quick scan).
 
+**Follow-up in Phase 2** (commit `2508473`): Phase 1 missed one real gap. After escaping, the account search turned `&quot;` and `&#039;` back into quotes across its whole HTML. A site or banner URL containing a quote, which sign-up accepted, could add attributes to the admin's account list. The un-escaping is gone, and `IsValidHttpUrl()` also refuses `"`, `<`, `>`, `\` and backticks. The same response was a gzip header in front of a zlib stream, sent whatever the client accepted; it is now real gzip, only when accepted. Tested: a stored URL with a quote stays `&quot;` inside the `href` (t3, now 13 checks).
+
 ---
 
 ## Issue 4 — HIGH: Account Edits under Review Apply Anything
@@ -237,6 +240,15 @@ Backup names are chosen by the admin and easy to guess, for example `backup.sql`
 - Never take tool paths from the request: detect them, or accept only absolute paths to known binary names.
 - Escape the restore filename, and allow only names from a listing of `data/`.
 
+**Done** (commit `8f257a3`):
+- The CSRF token is an HMAC of the admin's session token, in a `<meta>` tag. `admin/includes/csrf.js` wraps `jQuery.ajax` to send it as `X-CSRF-Token` (the bundled jQuery is 1.1.2, whose global AJAX events are unreliable), and adds a hidden `csrf_token` to every posted form.
+- `ajax.php` requires the token for every call. `index.php` requires it for every handler except page views (`tlxSh…`) and the three read-only template Load actions. `tlxShPagesRecompile` writes, so it needs the token too. Only logout, optimize and recompile, which are opened by link, accept the token in the URL; the menu links carry it.
+- `WriteConfig()` keeps only `[a-z0-9_]` keys with scalar values, writes them with `var_export()` under `flock()`, and blanks a program path that is not a plain absolute path. `IsBool()` matched any value starting with "true" or ending with "false", and wrote the string `'false'` as `TRUE`; both fixed.
+- Global Settings takes program paths and server features only from detection, and checks the sendmail path or SMTP host (`mailer`). The mailer quotes the sendmail path for `popen()`.
+- The language file is written with `var_export()`, keys missing from the form keep their text, and the save checks the IP access list.
+- Restore accepts only an existing file in `data/` and quotes its name (also in `cron.php`, which no longer makes backups world-writable).
+- Tested: 32 HTTP checks (no, wrong, old-session and URL tokens refused; pages and token links work; odd keys, quotes, backslashes and `$` round-trip through the config; request tool paths ignored; mailer validation; language file; restore), and 9 browser checks in jsdom with the real jQuery 1.1.2 (AJAX, `ajaxSubmit`, an own `beforeSend`, posted forms, the Encode URLs tool).
+
 ---
 
 ## Issue 8 — MEDIUM: `unserialize()` of Untrusted Data
@@ -253,6 +265,14 @@ Stored values (`edit_data`, `last_updates`, scanner configs and others) are unse
 - Use JSON (or a list of usernames) for the two cookies, and sign them if they decide anything.
 - Pass the scanner configuration as fields, not a serialized blob.
 - Add `['allowed_classes' => false]` to every remaining call.
+
+**Correction:** the scanner configuration in `admin/index.php` is read from the database row (the request is replaced by the row first), not from the request.
+
+**Done** (commit `7cc9b80`):
+- `tlxsent` and `toplistx_ratings` hold JSON lists of usernames, read by `CookieUsernames()`: only `[A-Za-z0-9_]` names, at most 4 KB, newest 100 kept. Old serialized cookies read as empty. Both are `HttpOnly` and `SameSite=Lax`. They were not signed: forging them only stops the visitor's own clicks or ratings from counting.
+- Every other `unserialize()` passes `allowed_classes => false` and checks for an array.
+- Also fixed: `out.php` stopped on an account missing from the list, and `rate.php` read a missing cookie.
+- Tested: 11 HTTP checks (JSON cookies set; serialized, object and bad entries ignored; the ratings cookie still blocks a repeat rating).
 
 ---
 
@@ -272,6 +292,16 @@ Port TradeX's `HTTP::CheckTarget()`:
 
 Use it for all public fetches.
 
+**Correction:** a `Location: file://…` header never reached curl. `RelativeToAbsolute()` treats anything not starting with `http(s)://` as a path on the same site.
+
+**Done** (commit `dc0198d`):
+- `Http::CheckTarget()` allows http and https on ports 80 and 443 to hosts whose addresses are all public, and pins curl to the checked address with `CURLOPT_RESOLVE`. Each redirect is checked again, and the socket fallback checks the same way.
+- Checks are on by default. The control panel's own fetches (quick scan, scanner, admin account add and edit) turn them off, since they act for the administrator. A proxy is not used for checked requests.
+- curl only speaks HTTP and HTTPS (`CURLOPT_PROTOCOLS`, `CURLOPT_REDIR_PROTOCOLS`) and never follows redirects itself.
+- `$C['allow_private_urls'] = TRUE;` in `config.php` turns the checks off. It is for testing and is not on the settings page.
+- Also fixed: `Http::Get()` unset its results, so reading `errstr` after a successful fetch warned (and stopped the page), and `RelativeToAbsolute()` warned for URLs without a port.
+- Tested: 27 unit checks (loopback, private, CGNAT, link-local and metadata addresses, integer and short IP forms, other ports and schemes refused; public names pinned), and 10 HTTP checks (sign-up and edit with internal URLs refused, and the local server never contacted).
+
 ---
 
 ## Issue 10 — MEDIUM: Open Redirects
@@ -283,6 +313,13 @@ Use it for all public fetches.
 
 - Sign `u` values that ToplistX generates (as in TradeX Issue 11), or allowlist hosts.
 - Accept `ref_url` only as a path starting with `/` but not `//`.
+
+**Done** (commit `75385b2`):
+- `out.php` follows `u=` only if it is a valid http(s) URL; otherwise it uses the Alternate Out URL.
+- A new Global Settings checkbox, **Only follow out.php u= URLs signed by the Encode URLs tool**, is off by default. When on, `u=` also needs `us=`, an HMAC-SHA256 of the URL keyed with the secret key (128 bits). Changing the secret key invalidates signatures already in pages.
+- The Encode URLs tool encodes on the server and adds the signature. Its old JavaScript only replaced the first `+`, `/`, `@` and `*` in each URL.
+- After login, `ref_url` is followed only as a local path (not `//host`, `/\host` or a full URL), with a relative `Location`.
+- Tested: 24 HTTP checks.
 
 ---
 
@@ -297,12 +334,22 @@ Use it for all public fetches.
 
 Log details, and show visitors a generic message. Keep details in the control panel only, escaped and with relative paths (as in TradeX Issue 13). Remove the `phpinfo` switch.
 
+**Done** (commit `937f1ca`):
+- `Error()` logs message, file, line and trace with an 8-character reference, and shows visitors only that reference, with status 500. A logged-in administrator, the installer and the command line still see details. `ajax.php` does the same for anyone not logged in.
+- Uncaught exceptions (mysqli throws them on PHP 8.1+) go through the same path; in `ajax.php` they come back as JSON.
+- PHP 8.4 raises a deprecation before every `trigger_error(…, E_USER_ERROR)`, and `Error()` stopped on it, so the real message was never shown. Both handlers skip that one deprecation.
+- `in.php` logs MySQL errors and answers an empty 500; its mysqli calls no longer throw.
+- `utilities/server-test.php` no longer offers `phpinfo()`.
+- Query text still goes to the server log from `DB::Count()`; logs are not public, so that was left.
+- Tested: 10 HTTP checks (public error shows only the reference, which is in the log; admin and admin AJAX see details; database failures in `in.php` and `out.php` hide details).
+
 ---
 
 ## Issue 12 — LOW: PHP 8 Breakage
 
 - **Correction:** the audit said sign-ups and edits always crash because `GetUserAccountFields()` returns `NULL`. That was wrong: the function builds and returns the field list, and the Phase 1 tests submit sign-ups and edits with custom fields.
-- **No e-mail is ever sent.** `includes/mailer.class.php` declares `private int $mailer` and the other settings as private, and `SendMail()` sets them from outside, which is a fatal error. Password resets, confirmations and notifications all stop there.
+- **No e-mail is ever sent.** `includes/mailer.class.php` declares `private int $mailer` and the other settings as private, and `SendMail()` sets them from outside, which is a fatal error. Password resets, confirmations and notifications all stop there. **Fixed in Phase 2** (commit `83218ff`): the settings are public, `$type` is a string, values are cast and defaulted, CR/LF is stripped from headers, and SMTP honours `host:port`. Tested with a stand-in sendmail: the reset link and new password are both sent (5 checks).
+- **Undefined template variables.** Compiled templates read `$this->vars['name']` directly, so a template that tests a variable the code never assigned stops the page on PHP 8 (found on the password-reset confirmation page, fixed there). Compile variable reads with `?? null`.
 - **Settings missing until Global Settings is saved.** `accounts_status`, `use_words`, `shell_exec` and others are not in a fresh `config.php`, so pages that read them stop with "Undefined array key".
 - **Templates:** the `htmlspecialchars` modifier on a NULL value (for example an account without a title on the overview page) is deprecated in PHP 8.1+, so the page stops. Cast to string in the template compiler.
 - **The error handler exits on every warning**, so any undefined array key stops the request, as in TradeX.
@@ -386,3 +433,21 @@ Run against a fresh install on MariaDB 10.6 and PHP's built-in server:
 | Issue 5 backup names | by hand | as expected |
 
 Not tested: Apache and nginx rules for `data/`, and e-mail delivery (broken before Phase 1; see Issue 12).
+
+### Phase 2 results (2026-12-12)
+
+The Phase 1 suites were updated to send the CSRF token the way the browser does, and all still pass.
+
+| Suite | Checks | Result |
+|---|---|---|
+| Issue 7 over HTTP (CSRF, config, tool paths, language file, restore) | 32 | all pass |
+| Issue 7 in jsdom with the real jQuery 1.1.2 and `csrf.js` | 9 | all pass |
+| Issue 3 follow-up (quotes in stored URLs) | in t3, now 13 | all pass |
+| Issue 8 over HTTP (cookies) | 11 | all pass |
+| Issue 9 unit checks (`CheckTarget()`, protocols, redirects) | 27 | all pass |
+| Issue 9 over HTTP (sign-up and edit) | 10 | all pass |
+| Issue 10 over HTTP (`u=`, signatures, `ref_url`) | 24 | all pass |
+| Issue 11 over HTTP (error output) | 10 | all pass |
+| E-mail with a stand-in sendmail | 5 | all pass |
+
+Not tested: SMTP delivery, and a real browser (jsdom ran the control panel's own scripts).

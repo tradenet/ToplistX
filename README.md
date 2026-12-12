@@ -51,3 +51,15 @@ See `SECURITY-PLAN.md` for the full list. Things to know when you update a live 
   Then check that `https://<your site>/data/index.html` returns 403 or 404.
 - **Backup names.** A backup named `backup.txt` is saved as `backup-<random>.txt`; the control panel shows the name. Backup and template file names must end in `tpl`, `css`, `txt`, `sql`, `bak`, `ttf`, `gif`, `jpg`, `jpeg` or `png`.
 - **Banners.** With "Review edited accounts" on, a new banner waits as `pending-<random>.<ext>` in the banner folder until the edit is approved or rejected. Account edits saved before the update can still be approved, but only their editable fields are applied.
+
+## Upgrading: Security Phase 2
+
+- **Reload open control-panel pages after updating.** Every control-panel action now needs a token from the page. Pages opened before the update, and bookmarked action links, will say the request "did not come from your control panel".
+- **Program paths are detected.** Global Settings no longer accepts tool paths (php, mysql, mysqldump and so on) from the form; it uses what it detects. A path in `includes/config.php` that is not a plain absolute path is blanked on the next save. Check the `$C['php_cli']`, `$C['mysql']` and `$C['mysqldump']` lines on the live site.
+- **Sendmail and SMTP settings are checked.** With "Sendmail" chosen, the location must be a full path such as `/usr/sbin/sendmail`, without options. With "SMTP Server", it must be a hostname, optionally followed by `:port`.
+- **E-mail works again.** It was broken on PHP 8: password resets, confirmations and notifications were never sent. Send yourself a test (for example a password reset) after updating.
+- **Visitor URLs must be public.** Sign-up and account edits fetch only `http` and `https` addresses on ports 80 and 443 whose hosts resolve to public addresses. Control-panel fetches are not limited.
+- **out.php `u=` links.** A `u=` value must be a valid `http(s)` URL. To follow only links you made, turn on "Only follow out.php u= URLs signed by the Encode URLs tool" in Global Settings, and rebuild your links with Tools > Encode URLs. Changing the secret key invalidates those links.
+- **Rating and click cookies** are now JSON. Old cookies are ignored, so a visitor may be able to rate a site once more after the update.
+- **Errors.** Visitors see a short reference instead of error details; look the reference up in the web server's error log. Logged-in administrators still see details.
+- **phpinfo()** is no longer available from `utilities/server-test.php`; use the control panel page.
