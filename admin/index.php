@@ -644,7 +644,8 @@ function tlxShScannerConfigEdit()
     if( !$_REQUEST['editing'] || !empty($GLOBALS['added']) )
     {
         $_REQUEST = $DB->Row('SELECT * FROM `tlx_scanner_configs` WHERE `config_id`=?', array($_REQUEST['config_id']));
-        $_REQUEST = array_merge(unserialize($_REQUEST['configuration']), $_REQUEST);
+        $configuration = @unserialize((string)$_REQUEST['configuration'], array('allowed_classes' => FALSE));
+        $_REQUEST = array_merge(is_array($configuration) ? $configuration : array(), $_REQUEST);
     }
 
     ArrayHSC($_REQUEST);

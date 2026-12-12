@@ -272,18 +272,13 @@ function ProcessRating(&$account)
         $bad_rating = TRUE;
     }
 
-    $ratings = array();
-    if( $_COOKIE['toplistx_ratings'] )
+    // Accounts this visitor has rated, from a JSON cookie
+    $ratings = CookieUsernames('toplistx_ratings');
+    if( !empty($ratings[$account['username']]) )
     {
-        $ratings = unserialize($_COOKIE['toplistx_ratings']);
-
-        if( $ratings[$account['username']] )
-        {
-            $bad_rating = TRUE;
-        }
-
-        $ratings[$account['username']] = TRUE;
+        $bad_rating = TRUE;
     }
+    $ratings[$account['username']] = 1;
 
     $long_ip = sprintf('%u', ip2long($_SERVER['REMOTE_ADDR']));
 
@@ -299,7 +294,7 @@ function ProcessRating(&$account)
         $DB->Update('UPDATE `tlx_accounts` SET `ratings`=`ratings`+1,`ratings_total`=`ratings_total`+? WHERE `username`=?', array($_REQUEST['rating'], $_REQUEST['id']));
     }
 
-    setcookie('toplistx_ratings', serialize($ratings), time()+604800, '/', $C['cookie_domain']);
+    setcookie('toplistx_ratings', CookieUsernamesValue($ratings), array('expires' => time()+604800, 'path' => '/', 'domain' => $C['cookie_domain'], 'httponly' => TRUE, 'samesite' => 'Lax'));
 }
 
 function ProcessComment()

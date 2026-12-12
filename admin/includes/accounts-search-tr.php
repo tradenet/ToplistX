@@ -57,7 +57,8 @@
 
     <?php
     if( $item['edited'] ): 
-        $edited = unserialize(base64_decode($item['edit_data']));
+        $edited = @unserialize(base64_decode((string)$item['edit_data']), array('allowed_classes' => FALSE));
+        if( !is_array($edited) ) $edited = array();
         unset($edited['banner_data']);
         unset($edited['banner_url_local']);
         $edited_raw = $edited;

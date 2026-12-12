@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     $account = null;
     $referrer_account = !empty($_COOKIE['tlxreferrer']) ? $_COOKIE['tlxreferrer'] : null;
     $first_click = empty($_COOKIE['tlxfirst']) ? true : false;
-    $sites_sent_to = !empty($_COOKIE['tlxsent']) ? unserialize(stripslashes($_COOKIE['tlxsent'])) : [];
+    $sites_sent_to = CookieUsernames('tlxsent');
     $send_to_trade = true;
     $now = time() + 3600 * ($C['timezone'] ?? 0);
     $today = gmdate('Y-m-d', $now);
@@ -60,7 +60,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
 
         // Check if it is time for a daily or hourly update
         $result = $DB->Row("SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_updates'");
-        $last_updates = unserialize($result['value']);
+        $last_updates = @unserialize((string)($result['value'] ?? ''), array('allowed_classes' => FALSE));
+        if( !is_array($last_updates) ) $last_updates = array();
+        $last_updates += array('hourly' => null, 'daily' => null);
 
         if ($last_updates['daily'] != $today) {
             shell_exec("{$C['php_cli']} admin/cron.php --daily-stats >/dev/null 2>&1 &");
@@ -118,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
                 {
                     while( $row = $DB->NextRow($result) )
                     {
-                        if( $sites_sent_to[$row['username']] )
+                        if( !empty($sites_sent_to[$row['username']]) )
                         {
                             continue;
                         }
@@ -212,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
 
         // Update cookie to mark that surfer has been sent to this site
         $sites_sent_to[$account['username']] = 1;
-        setcookie('tlxsent', serialize($sites_sent_to), time()+86400, '/', $C['cookie_domain']);
+        setcookie('tlxsent', CookieUsernamesValue($sites_sent_to), array('expires' => time()+86400, 'path' => '/', 'domain' => $C['cookie_domain'], 'httponly' => TRUE, 'samesite' => 'Lax'));
     }
 
     // Update stats for the referrer account

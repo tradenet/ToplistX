@@ -495,7 +495,7 @@ function GetServerCapabilities()
             if( $server['php_cli'] )
             {
                 $cli_settings = shell_exec("$env {$server['php_cli']} -r \"echo serialize(array('safe_mode' => ini_get('safe_mode'), 'zend_optimizer' => extension_loaded('Zend Optimizer')));\" 2>/dev/null");
-                $cli_settings = unserialize($cli_settings);
+                $cli_settings = @unserialize((string)$cli_settings, array('allowed_classes' => FALSE));
 
                 if( $cli_settings !== FALSE )
                 {

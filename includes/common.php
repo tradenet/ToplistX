@@ -134,7 +134,9 @@ function ProcessHourlyStats()
     // Lock tables to prevent multiple updates
     $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_ip_log_in` WRITE, `tlx_ip_log_out` WRITE, `tlx_ip_log_clicks` WRITE');
 
-    $last_updates = unserialize(GetValue('last_updates'));
+    $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
+    if( !is_array($last_updates) ) $last_updates = array();
+    $last_updates += array('hourly' => null, 'daily' => null);
 
     // Determine if it is time for the hourly update
     if( $last_updates['hourly'] === null )
@@ -219,7 +221,9 @@ function ProcessDailyStats()
     // Lock tables to prevent multiple updates
     $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_daily_stats` WRITE, `tlx_account_daily_stats` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_accounts` WRITE');
 
-    $last_updates = unserialize(GetValue('last_updates'));
+    $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
+    if( !is_array($last_updates) ) $last_updates = array();
+    $last_updates += array('hourly' => null, 'daily' => null);
 
     // Determine if it is time for the daily update
     if( $last_updates['daily'] != $today )
@@ -736,6 +740,36 @@ function UnsetArray(&$array)
 }
 
 // Escape text for HTML (and for attributes, with either quote)
+// A cookie that holds a list of account usernames, as JSON.  Anything else reads as an empty list.
+function CookieUsernames($name)
+{
+    $list = array();
+
+    if( isset($_COOKIE[$name]) && is_string($_COOKIE[$name]) && strlen($_COOKIE[$name]) <= 4096 )
+    {
+        $decoded = json_decode($_COOKIE[$name], TRUE);
+
+        if( is_array($decoded) )
+        {
+            foreach( $decoded as $username )
+            {
+                if( is_string($username) && preg_match('~^[A-Za-z0-9_]{1,32}$~', $username) )
+                {
+                    $list[$username] = 1;
+                }
+            }
+        }
+    }
+
+    return $list;
+}
+
+// The cookie value for a list made by CookieUsernames(); the newest 100 names are kept
+function CookieUsernamesValue($list)
+{
+    return json_encode(array_slice(array_keys($list), -100));
+}
+
 function h($string)
 {
     return htmlspecialchars((string)$string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

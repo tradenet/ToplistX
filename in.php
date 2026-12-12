@@ -62,7 +62,9 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
         // Check if it is time for a daily or hourly update
         $result = @mysqli_query($db_link, "SELECT `value` FROM `tlx_stored_values` WHERE `name`='last_updates'") or die(mysqli_error($db_link));
         list($last_updates) = mysqli_fetch_row($result);
-        $last_updates = unserialize($last_updates);
+        $last_updates = @unserialize((string)$last_updates, array('allowed_classes' => FALSE));
+        if( !is_array($last_updates) ) $last_updates = array();
+        $last_updates += array('hourly' => null, 'daily' => null);
         mysqli_free_result($result);
 
         if( $last_updates['daily'] != $today )
@@ -327,7 +329,7 @@ function detect_robot()
     }
 
     $robots = file('includes/robots.php');
-    $start = unserialize($robots[2]);
+    $start = @unserialize($robots[2], array('allowed_classes' => FALSE));
 
     if( strlen($agent) > 0 && isset($start[$agent[0]]) )
     {
