@@ -44,6 +44,7 @@ if( !empty($_GET['id']) && is_string($_GET['id']) )
 
     if( $db )
     {
+        mysqli_set_charset($db, 'utf8mb4');
         $statement = mysqli_prepare($db, 'SELECT `rank` FROM `tlx_account_ranks` WHERE `username`=?');
 
         if( $statement )
@@ -75,4 +76,4 @@ if( !empty($_GET['id']) && is_string($_GET['id']) )
 
 header("Location: $images_url/$image.$extension");
 
-?>
+?>

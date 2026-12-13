@@ -54,6 +54,8 @@ class DB
             if ($this->handle->connect_error) {
                 trigger_error('Database connection failed: ' . $this->handle->connect_error, E_USER_ERROR);
             }
+
+            $this->handle->set_charset('utf8mb4');
             
             $this->connected = true;
         }
@@ -359,4 +361,4 @@ class DB
     }
 }
 
-?>
+?>

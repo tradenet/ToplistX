@@ -119,8 +119,7 @@ function OptimizeDatabase()
 
     foreach( array_keys($tables) as $table )
     {
-        $DB->Update('REPAIR TABLE #', array($table));
-        $DB->Update('OPTIMIZE TABLE #', array($table));
+        RepairAndOptimizeTable($table);
     }
 }
 

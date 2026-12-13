@@ -1252,4 +1252,94 @@ function GetWhichAccounts($update = FALSE)
     
     return $result;
 }
+
+
+// Storage engine and character set for every table this software creates
+// (MariaDB 12 / MySQL 8: InnoDB, full UTF-8 with one shared collation).
+define('TABLE_OPTIONS', 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+define('TABLE_COLLATION', 'utf8mb4_unicode_ci');
+
+/**
+ * Convert this installation's tables to InnoDB, and their text to
+ * utf8mb4_unicode_ci when it is already utf8mb4. Tables or columns in another
+ * character set (for example latin1) keep it and are reported, because their
+ * data must be checked for wrongly stored text before it is converted.
+ * Safe to run again: tables that are already converted are skipped.
+ *
+ * @return array{converted: string[], charset_skipped: string[]}
+ */
+function ConvertTablesToInnoDB(): array
+{
+    global $DB;
+
+    $report = array('converted' => array(), 'charset_skipped' => array());
+    $tables = array();
+    IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
+
+    foreach( array_keys($tables) as $table )
+    {
+        $info = $DB->Row('SELECT `ENGINE`, `TABLE_COLLATION` FROM information_schema.`TABLES` WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`=?', array($table));
+        if( !$info )
+        {
+            continue;
+        }
+
+        $changes = array();
+        if( strcasecmp((string)$info['ENGINE'], 'InnoDB') != 0 )
+        {
+            $changes[] = 'ENGINE=InnoDB';
+        }
+
+        // Character sets in use by the table and its text columns
+        $charsets = array(strtolower(explode('_', (string)$info['TABLE_COLLATION'])[0]) => TRUE);
+        $needs_collation = (string)$info['TABLE_COLLATION'] !== TABLE_COLLATION;
+        $result = $DB->Query('SELECT `CHARACTER_SET_NAME`, `COLLATION_NAME` FROM information_schema.`COLUMNS` WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`=? AND `COLLATION_NAME` IS NOT NULL', array($table));
+        while( $column = $DB->NextRow($result) )
+        {
+            $charsets[strtolower((string)$column['CHARACTER_SET_NAME'])] = TRUE;
+            if( (string)$column['COLLATION_NAME'] !== TABLE_COLLATION )
+            {
+                $needs_collation = TRUE;
+            }
+        }
+        $DB->Free($result);
+
+        if( $needs_collation )
+        {
+            if( array_keys($charsets) === array('utf8mb4') )
+            {
+                $changes[] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE ' . TABLE_COLLATION;
+            }
+            else
+            {
+                $report['charset_skipped'][] = $table . ' (' . join(', ', array_keys($charsets)) . ')';
+            }
+        }
+
+        if( count($changes) )
+        {
+            $DB->Update('ALTER TABLE `' . str_replace('`', '', $table) . '` ' . join(', ', $changes));
+            $report['converted'][] = $table;
+        }
+    }
+
+    return $report;
+}
+
+/**
+ * Database maintenance for one table: REPAIR applies only to MyISAM tables
+ * (InnoDB does not support it); OPTIMIZE works for both.
+ */
+function RepairAndOptimizeTable(string $table): void
+{
+    global $DB;
+
+    $engine = $DB->Row('SELECT `ENGINE` FROM information_schema.`TABLES` WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`=?', array($table));
+    if( $engine && strcasecmp((string)$engine['ENGINE'], 'MyISAM') == 0 )
+    {
+        $DB->Update('REPAIR TABLE #', array($table));
+    }
+    $DB->Update('OPTIMIZE TABLE #', array($table));
+}
+
 ?>

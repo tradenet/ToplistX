@@ -1642,10 +1642,8 @@ function tlxDatabaseOptimize()
 
     foreach( array_keys($tables) as $table )
     {
-        echo "Repairing " . htmlspecialchars($table) . "<br />"; flush();
-        $DB->Update('REPAIR TABLE #', array($table));
         echo "Optimizing " . htmlspecialchars($table) . "<br />"; flush();
-        $DB->Update('OPTIMIZE TABLE #', array($table));
+        RepairAndOptimizeTable($table);
     }
 
     echo "\n<div id=\"done\"></div></div>\n</body>\n</html>";

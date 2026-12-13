@@ -46,6 +46,7 @@ if( $_SERVER['REQUEST_METHOD'] == 'GET' )
     if (!$db_link) {
         InDatabaseError(null);
     }
+    mysqli_set_charset($db_link, 'utf8mb4');
 
 
     if( !$C['using_cron'] )
@@ -410,4 +411,4 @@ function detect_proxy()
     return FALSE;
 }
 
-?>
+?>
