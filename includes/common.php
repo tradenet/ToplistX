@@ -90,10 +90,8 @@ function ConfigDefaults()
                  'download_banners' => 0,
                  'host_banners' => 0,
                  'allow_redirect' => 0,
-                 'font_dir' => "{$GLOBALS['BASE_DIR']}/fonts",
-                 'min_code_length' => 4,
-                 'max_code_length' => 6,
-                 'use_words' => 0,
+                 'turnstile_site_key' => '',
+                 'turnstile_secret_key' => '',
                  'account_add_captcha' => 0,
                  'rate_captcha' => 0,
                  'page_permissions' => '666',
@@ -1444,28 +1442,22 @@ function Error($code, $string, $file, $line)
     exit;
 }
 
-function VerifyCaptcha(&$v, $cookie = 'toplistxcaptcha')
+/**
+ * Cloudflare Turnstile through the suite's shared module. A form that asks for the check
+ * refuses every submission while either key is missing.
+ * $action is the form's data-action: toplistx-signup or toplistx-rate.
+ */
+function VerifyCaptcha(&$v, string $action)
 {
-    global $DB, $L, $C;
+    global $L, $C;
 
-    if( !isset($_COOKIE[$cookie]) || !is_string($_COOKIE[$cookie]) || $_COOKIE[$cookie] === '' )
+    require_once("{$GLOBALS['BASE_DIR']}/includes/SuiteCaptcha.php");
+
+    $error = SuiteCaptcha::verify($C['turnstile_site_key'], $C['turnstile_secret_key'], $action);
+
+    if( $error !== null )
     {
-        $v->SetError($L['COOKIES_REQUIRED']);
-    }
-    else
-    {
-        $captcha = $DB->Row('SELECT * FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
-        $answer = Request('captcha', '');
-
-        // Each code can be tried once, right or wrong; a new image gives a new code
-        $DB->Update('DELETE FROM `tlx_captcha` WHERE `session`=?', array($_COOKIE[$cookie]));
-        setcookie($cookie, '', time() - 3600, '/', $C['cookie_domain']);
-
-        if( !is_array($captcha) || !is_string($captcha['code'] ?? null) || $captcha['code'] === '' || !is_string($answer) ||
-            !hash_equals(strtoupper($captcha['code']), strtoupper($answer)) )
-        {
-            $v->SetError($L['INVALID_CODE']);
-        }
+        $v->SetError(in_array($error, array('not-configured', 'unreachable', 'missing-token'), TRUE) ? SuiteCaptcha::message($error) : $L['INVALID_CODE']);
     }
 }
 

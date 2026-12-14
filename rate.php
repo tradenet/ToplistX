@@ -95,7 +95,7 @@ function tlxAccountComment()
     // Verify captcha code
     if( $C['rate_captcha'] )
     {
-        VerifyCaptcha($v);
+        VerifyCaptcha($v, 'toplistx-rate');
     }
 
     // Check blacklist
@@ -158,7 +158,7 @@ function tlxAccountRate()
     // Verify captcha code
     if( $C['rate_captcha'] )
     {
-        VerifyCaptcha($v);
+        VerifyCaptcha($v, 'toplistx-rate');
     }
 
     // Check blacklist
@@ -232,7 +232,7 @@ function tlxAccountRateAndComment()
     // Verify captcha code
     if( $C['rate_captcha'] )
     {
-        VerifyCaptcha($v);
+        VerifyCaptcha($v, 'toplistx-rate');
     }
 
     // Check blacklist

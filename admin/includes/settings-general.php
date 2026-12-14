@@ -539,35 +539,36 @@ function binb2hex(binarray)
       </fieldset>
 
       <fieldset>
-        <legend>Verification Code Settings</legend>
+        <legend>Cloudflare Turnstile</legend>
 
-        <div class="fieldgroup">
-            <label for="font_dir">Font Directory:</label>
-            <input type="text" name="font_dir" id="font_dir" size="60" value="<?PHP echo $C['font_dir']; ?>" />
+        <div class="margin-bottom">
+          Each form ticked below asks visitors to pass a
+          <a href="https://developers.cloudflare.com/turnstile/" target="_blank">Cloudflare Turnstile</a> check.
+          Get a Site Key and Secret Key for this domain from <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank">dash.cloudflare.com</a>.
+          A ticked form refuses every submission until both keys are entered.
         </div>
 
         <div class="fieldgroup">
-            <label for="min_code_length">Code Length:</label>
-            <input type="text" name="min_code_length" id="min_code_length" size="5" value="<?PHP echo $C['min_code_length']; ?>" /> to
-            <input type="text" name="max_code_length" id="max_code_length" size="5" value="<?PHP echo $C['max_code_length']; ?>" /> characters
+            <label for="turnstile_site_key">Site Key:</label>
+            <input type="text" name="turnstile_site_key" id="turnstile_site_key" size="60" value="<?PHP echo $C['turnstile_site_key']; ?>" />
         </div>
 
         <div class="fieldgroup">
-            <label class="lesspad"></label>
-            <label for="use_words" class="cblabel inline"><?php echo CheckBox('use_words', 'checkbox', 1, $C['use_words']); ?>
-            Use words file for verification codes</label>
+            <label for="turnstile_secret_key">Secret Key:</label>
+            <input type="password" name="turnstile_secret_key" id="turnstile_secret_key" size="60" value="" autocomplete="new-password"
+                   placeholder="<?PHP echo $C['turnstile_secret_key'] === '' ? 'Not set' : 'Saved; leave empty to keep it'; ?>" />
         </div>
 
         <div class="fieldgroup">
             <label class="lesspad"></label>
             <label for="account_add_captcha" class="cblabel inline"><?php echo CheckBox('account_add_captcha', 'checkbox', 1, $C['account_add_captcha']); ?>
-            Require verification code on account creation interface</label>
+            Require Turnstile on the account signup form</label>
         </div>
 
         <div class="fieldgroup">
             <label class="lesspad"></label>
             <label for="rate_captcha" class="cblabel inline"><?php echo CheckBox('rate_captcha', 'checkbox', 1, $C['rate_captcha']); ?>
-            Require verification code on account rating/comment interface</label>
+            Require Turnstile on the rating and comment forms</label>
         </div>
       </fieldset>
 

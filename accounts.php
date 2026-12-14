@@ -632,7 +632,7 @@ function tlxAccountAdd()
     // Verify captcha code
     if( $C['account_add_captcha'] )
     {
-        VerifyCaptcha($v);
+        VerifyCaptcha($v, 'toplistx-signup');
     }
 
     // Initial validation

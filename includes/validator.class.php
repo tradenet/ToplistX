@@ -58,6 +58,12 @@ class Validator
 
             foreach($fields as $field)
             {
+                // A field missing from the request is checked as an empty one
+                if( $field === null )
+                {
+                    $field = '';
+                }
+
                 switch( $validation['type'] )
                 {
                 case V_EMAIL:

@@ -2661,12 +2661,9 @@ function tlxGeneralSettingsSave()
                       'return_percent' => 'Default Return Percent',
                       'banner_max_width' => 'Maximum Banner Width',
                       'banner_max_height' => 'Maximum Banner Height',
-                      'banner_max_bytes' => 'Maximum Banner Filesize',
-                      'font_dir' => 'Font Directory',
-                      'min_code_length' => 'Minimum Code Length',
-                      'max_code_length' => 'Maximum Code Length');
+                      'banner_max_bytes' => 'Maximum Banner Filesize');
 
-    if( !$_REQUEST['using_cron'] )
+    if( empty($_REQUEST['using_cron']) )
     {
         $required['rebuild_interval'] = 'Rebuild Interval';
         $v->Register($_REQUEST['rebuild_interval'], V_GREATER_EQ, 'The Rebuild Interval must be 60 or larger', 60);
@@ -2692,6 +2689,19 @@ function tlxGeneralSettingsSave()
     else if( ($_REQUEST['email_type'] ?? '') == MT_SMTP && !preg_match('~^[A-Za-z0-9.-]+(:[0-9]{1,5})?$~', $_REQUEST['mailer']) )
     {
         $v->SetError('The SMTP server must be a hostname, optionally followed by :port');
+    }
+
+    // Turnstile: an empty secret field keeps the saved key; a ticked form needs both keys
+    $_REQUEST['turnstile_site_key'] = trim((string)($_REQUEST['turnstile_site_key'] ?? ''));
+    $_REQUEST['turnstile_secret_key'] = trim((string)($_REQUEST['turnstile_secret_key'] ?? ''));
+    if( $_REQUEST['turnstile_secret_key'] === '' )
+    {
+        $_REQUEST['turnstile_secret_key'] = $C['turnstile_secret_key'];
+    }
+    if( (!empty($_REQUEST['account_add_captcha']) || !empty($_REQUEST['rate_captcha'])) &&
+        ($_REQUEST['turnstile_site_key'] === '' || $_REQUEST['turnstile_secret_key'] === '') )
+    {
+        $v->SetError('Enter both Turnstile keys, or untick the forms that require verification');
     }
 
     if( !$v->Validate() )

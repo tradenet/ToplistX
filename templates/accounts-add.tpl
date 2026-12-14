@@ -252,11 +252,8 @@ and <span id="max_banner_bytes">{$config.banner_max_bytes|tnumber_format}</span>
 <b>Verification</b>
 </td>
 <td>
-<div>
-<img src="{$config.install_url}/code.php" border="0" style="vertical-align: middle;">
-<input type="text" name="captcha" size="20" style="vertical-align: middle;" />
-</div>
-<span class="small">Copy the characters from the image into the text box for verification</span>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<div class="cf-turnstile" data-sitekey="{$config.turnstile_site_key|htmlspecialchars}" data-action="toplistx-signup"></div>
 </td>
 </tr>
 {/if}
