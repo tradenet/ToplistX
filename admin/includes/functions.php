@@ -964,6 +964,35 @@ function SetAdminCookie($value, $expires)
     SetSecureCookie('toplistx', $value, $expires, AdminCookiePath());
 }
 
+// A new control panel session for $administrator (a row of tlx_administrators):
+// used by the login form and by autologin.php
+function StartAdminSession($administrator)
+{
+    global $DB;
+
+    // Only a hash of the session token is stored
+    $session = RandomToken();
+    $GLOBALS['_admin_session_'] = $session;
+    SetAdminCookie('username=' . urlencode($administrator['username']) . '&session=' . $session, time() + ADMIN_SESSION_MAX);
+    $DB->Update('UPDATE `tlx_administrators` SET ' .
+                '`session`=?,' .
+                '`session_start`=?, ' .
+                '`date_login`=?, ' .
+                '`date_last_login`=?, ' .
+                '`login_ip`=?, ' .
+                '`last_login_ip`=? ' .
+                'WHERE `username`=?',
+                array(sha1($session),
+                      time(),
+                      MYSQL_NOW,
+                      $administrator['date_login'],
+                      $_SERVER['REMOTE_ADDR'],
+                      $administrator['login_ip'],
+                      $administrator['username']));
+
+    $_SERVER['REMOTE_USER'] = $administrator['username'];
+}
+
 function ValidLogin()
 {
     global $DB;
@@ -992,29 +1021,13 @@ function ValidLogin()
         {
             LoginSucceeded('admin');
 
-            // Only a hash of the session token is stored
-            $session = RandomToken();
-            $GLOBALS['_admin_session_'] = $session;
-            SetAdminCookie('username=' . urlencode($administrator['username']) . '&session=' . $session, time() + ADMIN_SESSION_MAX);
-            $DB->Update('UPDATE `tlx_administrators` SET ' .
-                        '`session`=?,' .
-                        '`session_start`=?, ' .
-                        '`date_login`=?, ' .
-                        '`date_last_login`=?, ' .
-                        '`login_ip`=?, ' .
-                        '`last_login_ip`=? ' .
-                        ($rehash ? ', `password`=? ' : '') .
-                        'WHERE `username`=?',
-                        array_merge(array(sha1($session),
-                                          time(),
-                                          MYSQL_NOW,
-                                          $administrator['date_login'],
-                                          $_SERVER['REMOTE_ADDR'],
-                                          $administrator['login_ip']),
-                                    $rehash ? array(PasswordHash($_POST['login_password'])) : array(),
-                                    array($administrator['username'])));
+            if( $rehash )
+            {
+                $DB->Update('UPDATE `tlx_administrators` SET `password`=? WHERE `username`=?',
+                            array(PasswordHash($_POST['login_password']), $administrator['username']));
+            }
 
-            $_SERVER['REMOTE_USER'] = $administrator['username'];
+            StartAdminSession($administrator);
 
             return TRUE;
         }
