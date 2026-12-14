@@ -98,6 +98,13 @@ switch( $request['action'] )
         $started ? SuiteApi::sendOk(array('started' => 'hourly and daily stats, then rebuild of the ranking pages'))
                  : SuiteApi::sendError(409, 'The previous run has not finished yet');
 
+    case 'signup_form':
+        require_once("{$GLOBALS['BASE_DIR']}/includes/signup.php");
+        SuiteApi::sendOk(AccountSignupForm());
+
+    case 'create_account':
+        SuiteApi::sendOk(SuiteCreateAccount($request['params']));
+
     default:
         // Allowed for the key, but not offered by this version of ToplistX
         SuiteApi::sendError(404, 'Unknown action');
@@ -203,4 +210,61 @@ function SuiteStats(DB $DB): array
                  'last_rebuild' => !empty($stored['last_rebuild']) ? gmdate('Y-m-d H:i:s', (int)$stored['last_rebuild']) : null,
                  'last_scan' => $last_scan['last'] ?? null,
                  'last_backup' => !empty($stored['last_backup']) ? $stored['last_backup'] : null);
+}
+
+
+/**
+ * create_account (LinkX's central signup): the signup page's own code, without its
+ * Turnstile check (LinkX checks the visitor). params: member_id (32 hex, the suite
+ * member ID), dry_run (check only), account (the signup fields; the password is
+ * sent once and stored only as a hash).
+ */
+function SuiteCreateAccount(array $params): array
+{
+    global $C;
+
+    require_once("{$GLOBALS['BASE_DIR']}/includes/signup.php");
+
+    $member_id = $params['member_id'] ?? null;
+    if( !is_string($member_id) || !preg_match('~^[0-9a-f]{32}$~', $member_id) )
+    {
+        SuiteApi::sendError(400, 'member_id must be 32 lower-case hex characters');
+    }
+
+    if( !is_array($params['account'] ?? null) )
+    {
+        SuiteApi::sendError(400, 'account must be an object of signup fields');
+    }
+
+    if( $C['accounts_status'] == 'closed' )
+    {
+        return array('accepted' => FALSE, 'created' => FALSE, 'errors' => array('New accounts are not being accepted at this time'),
+                     'account' => '', 'status' => null);
+    }
+
+    // Only plain field values; the fields the signup code works out itself are dropped
+    $data = array();
+    foreach( $params['account'] as $name => $value )
+    {
+        if( is_string($name) && preg_match('~^[a-z0-9_]{1,64}$~i', $name) && is_scalar($value) &&
+            !in_array($name, array('status', 'domain', 'html', 'headers', 'banner_url_local', 'banner_width', 'banner_height', 'category'), TRUE) )
+        {
+            $data[$name] = (string)$value;
+        }
+    }
+    $data['confirm_password'] = $data['password'] ?? '';
+
+    $dry_run = !empty($params['dry_run']);
+    $t = new Template();
+    $t->assign_by_ref('config', $C);
+
+    $errors = AccountSignup($data, $t, array('dry_run' => $dry_run, 'suite_member_id' => $member_id));
+    $errors = array_values(array_map(fn($e) => html_entity_decode(strip_tags((string)$e), ENT_QUOTES), $errors));
+
+    return array('accepted' => !count($errors),
+                 'created' => !$dry_run && !count($errors),
+                 'errors' => $errors,
+                 'account' => $data['username'] ?? '',
+                 'status' => (!$dry_run && !count($errors)) ? $data['status'] : null,
+                 'login_url' => rtrim((string)($C['install_url'] ?? ''), '/') . '/accounts.php?r=login');
 }

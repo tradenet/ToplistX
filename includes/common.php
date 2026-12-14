@@ -551,6 +551,23 @@ function PopulateAccountInfo(&$account, &$stats)
     }
 }
 
+/** The table that links accounts to suite member IDs (created on first use). */
+function EnsureSuiteMembersTable()
+{
+    global $DB;
+    static $done = FALSE;
+
+    if( !$done )
+    {
+        $DB->Update('CREATE TABLE IF NOT EXISTS `tlx_suite_members` (' .
+                    '`username` VARCHAR(32) NOT NULL PRIMARY KEY, ' .
+                    '`member_id` CHAR(32) NOT NULL, ' .
+                    '`date_added` DATETIME NOT NULL, ' .
+                    'INDEX(`member_id`))');
+        $done = TRUE;
+    }
+}
+
 function &DeleteAccount($username, $account = null)
 {
     global $DB, $C;
@@ -565,6 +582,8 @@ function &DeleteAccount($username, $account = null)
         // Remove account data
         $DB->Update('DELETE FROM `tlx_accounts` WHERE `username`=?', array($username));
         $DB->Update('DELETE FROM `tlx_account_fields` WHERE `username`=?', array($username));
+        EnsureSuiteMembersTable();
+        $DB->Update('DELETE FROM `tlx_suite_members` WHERE `username`=?', array($username));
         $DB->Update('DELETE FROM `tlx_account_confirms` WHERE `username`=?', array($username));
         $DB->Update('DELETE FROM `tlx_account_icons` WHERE `username`=?', array($username));
         $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($username));

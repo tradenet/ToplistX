@@ -429,6 +429,12 @@ PRIMARY KEY(`username`,`ip_address`,`url_hash`)
 `last_rating` DATETIME NOT NULL,
  PRIMARY KEY(`username`,`ip_address`)
 
+=>[tlx_suite_members]
+`username` VARCHAR(32) NOT NULL PRIMARY KEY,
+`member_id` CHAR(32) NOT NULL,
+`date_added` DATETIME NOT NULL,
+INDEX(`member_id`)
+
 =>[tlx_skim_ratio]
 `sent_trades` INT UNSIGNED NOT NULL,
 `sent_total` INT UNSIGNED NOT NULL
