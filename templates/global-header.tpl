@@ -18,6 +18,9 @@
       }
   }
   </script>
+  {* Adults-only warning and RTA label: suite-ui/README.md in the NetPanel repo *}
+  <meta name="rating" content="RTA-5042-1996-1400-1577-RTA" />
+  <script type="text/javascript" src="{$config.install_url}/includes/age-gate.js"></script>
 </head>
 <body>
 
