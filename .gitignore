@@ -2,3 +2,6 @@
 data/*
 !data/index.html
 !data/.htaccess
+
+# Suite API keys (secrets); template: includes/suite-keys.example.php
+/includes/suite-keys.php

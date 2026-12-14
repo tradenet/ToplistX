@@ -76,9 +76,14 @@ function Initialize()
             DirectoriesTest();
             TemplatesTest();
 
-            if( is_dir('../utilities') )
+            // Older copies of the utilities ran in a browser without a login once
+            // placed in admin/; the current ones only run from the command line
+            foreach( array('arp-convert.php', 'arphp-convert.php', 'reset-access.php', 'reset-install.php', 'mysql-change.php') as $utility )
             {
-                $errors[] = 'For security purposes, the utilities directory must be removed';
+                if( is_file($utility) && strpos((string)@file_get_contents($utility), "PHP_SAPI !== 'cli'") === FALSE )
+                {
+                    $errors[] = "For security purposes, delete admin/$utility";
+                }
             }
 
 
