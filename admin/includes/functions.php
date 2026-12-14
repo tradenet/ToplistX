@@ -70,6 +70,22 @@ $ANN_LOCATIONS = array('NorthWest' => 'Top Left',
                        'South' => 'Bottom Center',
                        'SouthEast' => 'Bottom Right');
 
+
+// Approve an account: used by the control panel and the suite API
+function ApproveAccount(string $username, Template $t): void
+{
+    global $DB, $C, $L;
+
+    $DB->Update('UPDATE `tlx_accounts` SET `status`=?,`date_activated`=? WHERE `username`=?', array(STATUS_ACTIVE, MYSQL_NOW, $username));
+    $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
+
+    if( $C['email_new_accounts'] )
+    {
+        $account['password'] = $L['ENCRYPTED_PASSWORD'];
+        $t->assign_by_ref('account', $account);
+        SendMail($account['email'], 'email-account-added.tpl', $t);
+    }
+}
 function DeleteUnconfirmed()
 {
     global $DB;

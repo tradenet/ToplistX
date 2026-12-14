@@ -53,6 +53,8 @@ $request = SuiteApi::verifyRequest($keys, $state_dir);
 // Only now load ToplistX itself: its error handlers print HTML pages, so put JSON ones back
 require_once('../includes/common.php');
 require_once("{$GLOBALS['BASE_DIR']}/includes/mysql.class.php");
+require_once("{$GLOBALS['BASE_DIR']}/includes/template.class.php");
+require_once("{$GLOBALS['BASE_DIR']}/admin/includes/functions.php");
 
 set_error_handler(function(int $severity, string $message, string $file, int $line): bool
 {
@@ -80,6 +82,22 @@ switch( $request['action'] )
     case 'get_autologin_url':
         SuiteApi::sendOk(SuiteAutologinUrl($keys[$request['key']], $request['key'], $state_dir, $C['install_url'] ?? ''));
 
+    case 'approve_listings':
+        SuiteApi::sendOk(SuiteApproveAccounts($DB, $C));
+
+    case 'rebuild_pages':
+        $started = SuiteApi::startJob($state_dir, $request['key'], 'rebuild_pages', __DIR__, array(array('cron.php', '--rebuild')));
+        $started ? SuiteApi::sendOk(array('started' => 'rebuild of the ranking pages'))
+                 : SuiteApi::sendError(409, 'The previous rebuild has not finished yet');
+
+    case 'run_cron':
+        // The jobs ToplistX's cron documentation schedules every hour; the stats
+        // updates do nothing until a new hour or day has started
+        $started = SuiteApi::startJob($state_dir, $request['key'], 'run_cron', __DIR__,
+                                      array(array('cron.php', '--hourly-stats'), array('cron.php', '--daily-stats'), array('cron.php', '--rebuild')));
+        $started ? SuiteApi::sendOk(array('started' => 'hourly and daily stats, then rebuild of the ranking pages'))
+                 : SuiteApi::sendError(409, 'The previous run has not finished yet');
+
     default:
         // Allowed for the key, but not offered by this version of ToplistX
         SuiteApi::sendError(404, 'Unknown action');
@@ -106,6 +124,47 @@ function SuiteAutologinUrl(array $key, string $key_id, string $state_dir, string
 
     return array('url' => rtrim($base_url, '/') . '/admin/autologin.php?token=' . $token,
                  'expires_in' => SuiteApi::LOGIN_TTL);
+}
+
+
+// Approve every account waiting for review, as the control panel's Approve
+// button does. Accounts whose owner has not yet confirmed by e-mail stay
+// unconfirmed.
+function SuiteApproveAccounts(DB $DB, array $C): array
+{
+    $t = new Template();
+    $t->assign_by_ref('config', $C);
+
+    $approved = 0;
+    $email_failed = 0;
+    $usernames = array();
+    $result = $DB->Query('SELECT `username` FROM `tlx_accounts` WHERE `status`=? ORDER BY `date_added`', array(STATUS_PENDING));
+    while( $account = $DB->NextRow($result) )
+    {
+        $usernames[] = $account['username'];
+    }
+    $DB->Free($result);
+
+    foreach( $usernames as $username )
+    {
+        try
+        {
+            ApproveAccount($username, $t);
+        }
+        catch( Throwable $e )
+        {
+            // Only the e-mail runs after the account is made active
+            if( !$DB->Count('SELECT COUNT(*) FROM `tlx_accounts` WHERE `username`=? AND `status`=?', array($username, STATUS_ACTIVE)) )
+            {
+                throw $e;
+            }
+            error_log('ToplistX suite API: approval e-mail for an account failed: ' . $e->getMessage());
+            $email_failed++;
+        }
+        $approved++;
+    }
+
+    return array('approved' => $approved, 'email_failed' => $email_failed);
 }
 
 

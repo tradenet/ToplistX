@@ -578,7 +578,7 @@ class Compiler
             
             if( !isset($GLOBALS['CATEGORY_CACHE']) )
             {
-                $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', null, 'name');
+                $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', array(), 'name');
             }
             
             foreach( explode(',', $attrs['category']) as $category )
@@ -688,7 +688,7 @@ class Compiler
                 
                 if( !isset($GLOBALS['CATEGORY_CACHE']) )
                 {
-                    $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', null, 'name');
+                    $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', array(), 'name');
                 }
                 
                 foreach( explode(',', $attrs['category']) as $category )

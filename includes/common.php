@@ -192,7 +192,7 @@ function ProcessHourlyStats()
     $datetime = gmdate('Y-m-d-G', $now);
 
     // Lock tables to prevent multiple updates
-    $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_ip_log_in` WRITE, `tlx_ip_log_out` WRITE, `tlx_ip_log_clicks` WRITE');
+    $DB->Update('LOCK TABLES `tlx_stored_values` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_ip_log_in` WRITE, `tlx_ip_log_out` WRITE, `tlx_ip_log_clicks` WRITE');
 
     $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
     if( !is_array($last_updates) ) $last_updates = array();
@@ -268,7 +268,7 @@ function ProcessHourlyStats()
         StoreValue('last_updates', serialize($last_updates));
     }
 
-    $DB->Query('UNLOCK TABLES');
+    $DB->Update('UNLOCK TABLES');
 }
 
 function ProcessDailyStats()
@@ -279,7 +279,7 @@ function ProcessDailyStats()
     $today = gmdate('Y-m-d', $now);
 
     // Lock tables to prevent multiple updates
-    $DB->Query('LOCK TABLES `tlx_stored_values` WRITE, `tlx_daily_stats` WRITE, `tlx_account_daily_stats` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_accounts` WRITE');
+    $DB->Update('LOCK TABLES `tlx_stored_values` WRITE, `tlx_daily_stats` WRITE, `tlx_account_daily_stats` WRITE, `tlx_account_hourly_stats` WRITE, `tlx_accounts` WRITE');
 
     $last_updates = @unserialize((string)GetValue('last_updates'), array('allowed_classes' => FALSE));
     if( !is_array($last_updates) ) $last_updates = array();
@@ -329,7 +329,7 @@ function ProcessDailyStats()
         StoreValue('last_updates', serialize($last_updates));
     }
 
-    $DB->Query('UNLOCK TABLES');
+    $DB->Update('UNLOCK TABLES');
 }
 
 function SorterLastHours($field, $hours)
@@ -366,8 +366,8 @@ function RebuildPages($callback = null)
     }
 
     // Cache items
-    $GLOBALS['ICON_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_icons`', null, 'icon_id');
-    $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', null, 'category_id');
+    $GLOBALS['ICON_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_icons`', array(), 'icon_id');
+    $GLOBALS['CATEGORY_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_categories`', array(), 'category_id');
 
     // Count total thumbs and galleries
     $GLOBALS['_total_accounts'] = $DB->Count("SELECT COUNT(*) FROM `tlx_accounts` WHERE `status`='active' AND `disabled`=0");
@@ -580,7 +580,8 @@ function &DeleteAccount($username, $account = null)
         $DB->Update('DELETE FROM `tlx_ip_log_ratings` WHERE `username`=?', array($username));
 
         // Remove banner, if exists
-        if( stristr($account['banner_url'], $C['banner_url']) )
+        // Only a banner stored on this site (an empty setting would match any URL)
+        if( !empty($account['banner_url']) && !empty($C['banner_url']) && stristr($account['banner_url'], $C['banner_url']) )
         {
             $filename = basename($account['banner_url']);
             @unlink("{$C['banner_dir']}/$filename");

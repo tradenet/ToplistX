@@ -754,7 +754,7 @@ function tlxAccountProcess()
     if( $_REQUEST['w'] == 'reject' )
     {
         $action = 'rejected';
-        $rejections =& $DB->FetchAll('SELECT * FROM `tlx_rejections`', null, 'email_id');
+        $rejections =& $DB->FetchAll('SELECT * FROM `tlx_rejections`', array(), 'email_id');
         
         foreach($_REQUEST['username'] as $username)
         {
@@ -775,15 +775,7 @@ function tlxAccountProcess()
         
         foreach($_REQUEST['username'] as $username)
         {
-            $DB->Update('UPDATE `tlx_accounts` SET `status`=?,`date_activated`=? WHERE `username`=?', array(STATUS_ACTIVE, MYSQL_NOW, $username));
-            $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
-            
-            if( $C['email_new_accounts'] )
-            {
-                $account['password'] = $L['ENCRYPTED_PASSWORD'];
-                $t->assign_by_ref('account', $account);
-                SendMail($account['email'], 'email-account-added.tpl', $t);
-            }
+            ApproveAccount($username, $t);
         }
     }
         
