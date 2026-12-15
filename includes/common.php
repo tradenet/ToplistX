@@ -283,6 +283,13 @@ function ProcessDailyStats()
     if( !is_array($last_updates) ) $last_updates = array();
     $last_updates += array('hourly' => null, 'daily' => null);
 
+    // The first run only records the day: there is no earlier day to roll up yet
+    if( empty($last_updates['daily']) )
+    {
+        $last_updates['daily'] = $today;
+        StoreValue('last_updates', serialize($last_updates));
+    }
+
     // Determine if it is time for the daily update
     if( $last_updates['daily'] != $today )
     {
@@ -291,11 +298,11 @@ function ProcessDailyStats()
                     '`tlx_daily_stats` ' .
                     'SELECT ' .
                     '?, ' .
-                    'SUM(`raw_in_total`), ' .
-                    'SUM(`unique_in_total`), ' .
-                    'SUM(`raw_out_total`), ' .
-                    'SUM(`unique_out_total`), ' .
-                    'SUM(`clicks_total`) ' .
+                    'COALESCE(SUM(`raw_in_total`), 0), ' .
+                    'COALESCE(SUM(`unique_in_total`), 0), ' .
+                    'COALESCE(SUM(`raw_out_total`), 0), ' .
+                    'COALESCE(SUM(`unique_out_total`), 0), ' .
+                    'COALESCE(SUM(`clicks_total`), 0) ' .
                     'FROM ' .
                     '`tlx_account_hourly_stats`', array($last_updates['daily']));
 
