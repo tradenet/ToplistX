@@ -1596,13 +1596,14 @@ function ValidAccountLogin()
 
             $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
 
-            // Shared member login: an account linked to a LinkX member logs in only there
+            // Always check a password hash, so an unknown username, or one linked to
+            // LinkX, answers like a wrong password and in about the same time
             require_once("{$GLOBALS['BASE_DIR']}/includes/suite-login.php");
-            if( $account && SuiteLoginRequired($account['username']) )
-            {
-                $error = $L['SUITE_LOGIN_REQUIRED'];
-            }
-            else if( $account && PasswordCheck($password, (string)$account['password'], $rehash) )
+            $password_ok = PasswordCheck($password, $account ? (string)$account['password'] : LOGIN_DUMMY_HASH, $rehash);
+
+            // Shared member login: an account linked to a LinkX member logs in only there.
+            // Saying so here would tell anyone which usernames are linked.
+            if( $account && $password_ok && !SuiteLoginRequired($account['username']) )
             {
                 LoginSucceeded('account');
 
@@ -1624,6 +1625,7 @@ function ValidAccountLogin()
             else
             {
                 LoginFailed('account');
+                $error = SuiteLoginConfig() ? $L['INVALID_LOGIN_SUITE'] : $L['INVALID_LOGIN'];
             }
         }
     }
@@ -2354,6 +2356,10 @@ function PasswordHash($password)
 
 // Check a password against a password_hash() hash or a legacy unsalted SHA-1
 // hash; $rehash is set when the stored hash should be replaced
+// A bcrypt hash of a random password nobody knows: checked when a login names no
+// account, so that answer takes as long as a wrong password
+define('LOGIN_DUMMY_HASH', '$2y$12$ydVjOpLzByfVeDbDYC5..Omr7NNzyZNtSaohnJWIFyKuSvSbPNChq');
+
 function PasswordCheck($password, $stored, &$rehash)
 {
     $rehash = FALSE;
