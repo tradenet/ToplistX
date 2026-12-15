@@ -59,4 +59,7 @@ $GLOBALS['L']['BAD_ACCOUNT'] = 'The associated account username could not be loc
 $GLOBALS['L']['ENCRYPTED_PASSWORD'] = '[Use the password you selected when you created your account]';
 $GLOBALS['L']['MAXIMUM_KEYWORDS'] = 'You can submit at most %d keywords with your site information';
 $GLOBALS['L']['RATING_RANGE'] = 'Your rating must be between 1 and %d';
+$GLOBALS['L']['SUITE_LOGIN_REQUIRED'] = 'This account is linked to your LinkX account: use "Log in with LinkX" below';
+$GLOBALS['L']['SUITE_PASSWORD_ON_LINKX'] = 'This account is linked to your LinkX account: change or reset your password on LinkX';
+$GLOBALS['L']['SUITE_LINK_ALREADY'] = 'This account is already linked to a LinkX member';
 ?>

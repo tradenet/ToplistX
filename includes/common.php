@@ -1543,6 +1543,25 @@ function Request(string $key, $default = null)
     return $default;
 }
 
+// Start a member session (password login, or the shared login from LinkX); only
+// a hash of the token is stored. Returns the account with its user defined fields.
+function StartAccountSession($account)
+{
+    global $DB, $C;
+
+    $session = RandomToken();
+    SetSecureCookie('toplistxaccount', 'username=' . urlencode($account['username']) . '&session=' . $session, time() + ACCOUNT_SESSION_LENGTH, '/', $C['cookie_domain']);
+    $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
+    $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
+                array($account['username'],
+                      sha1($session),
+                      time()));
+
+    // Get user defined fields and merge with default partner data
+    $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
+    return array_merge($account, (array)$user_fields);
+}
+
 function ValidAccountLogin()
 {
     global $DB, $C, $L;
@@ -1564,7 +1583,13 @@ function ValidAccountLogin()
 
             $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', array($username));
 
-            if( $account && PasswordCheck($password, (string)$account['password'], $rehash) )
+            // Shared member login: an account linked to a LinkX member logs in only there
+            require_once("{$GLOBALS['BASE_DIR']}/includes/suite-login.php");
+            if( $account && SuiteLoginRequired($account['username']) )
+            {
+                $error = $L['SUITE_LOGIN_REQUIRED'];
+            }
+            else if( $account && PasswordCheck($password, (string)$account['password'], $rehash) )
             {
                 LoginSucceeded('account');
 
@@ -1576,20 +1601,7 @@ function ValidAccountLogin()
                 // Only allow active accounts to login
                 if( $account['status'] == STATUS_ACTIVE )
                 {
-                    // Setup the session; only a hash of the token is stored
-                    $session = RandomToken();
-                    SetSecureCookie('toplistxaccount', 'username=' . urlencode($account['username']) . '&session=' . $session, time() + ACCOUNT_SESSION_LENGTH, '/', $C['cookie_domain']);
-                    $DB->Update('DELETE FROM `tlx_account_logins` WHERE `username`=?', array($account['username']));
-                    $DB->Update('INSERT INTO `tlx_account_logins` VALUES (?,?,?)',
-                                array($account['username'],
-                                      sha1($session),
-                                      time()));
-
-                    // Get user defined fields and merge with default partner data
-                    $user_fields = $DB->Row('SELECT * FROM `tlx_account_fields` WHERE `username`=?', array($account['username']));
-                    $account = array_merge($account, (array)$user_fields);
-
-                    return $account;
+                    return StartAccountSession($account);
                 }
                 else
                 {

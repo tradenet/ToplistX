@@ -105,6 +105,13 @@ switch( $request['action'] )
     case 'create_account':
         SuiteApi::sendOk(SuiteCreateAccount($request['params']));
 
+    case 'end_member_sessions':
+    case 'unlink_member':
+        // Shared member login, from LinkX: see includes/suite-login.php
+        require_once("{$GLOBALS['BASE_DIR']}/includes/suite-login.php");
+        $answer = $request['action'] == 'end_member_sessions' ? SuiteEndMemberSessions($request['params']) : SuiteUnlinkMember($request['params']);
+        isset($answer['error']) ? SuiteApi::sendError($answer['error'], $answer['message']) : SuiteApi::sendOk($answer);
+
     default:
         // Allowed for the key, but not offered by this version of ToplistX
         SuiteApi::sendError(404, 'Unknown action');

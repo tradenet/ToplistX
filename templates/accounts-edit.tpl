@@ -222,6 +222,17 @@ and <span id="max_banner_bytes">{$config.banner_max_bytes|tnumber_format}</span>
   {/if}
 {/foreach}
 
+{if $suite_linked}
+<tr>
+<td width="150" align="right">
+<b>Password</b>
+</td>
+<td>
+This account is linked to your LinkX account, so you log in there.
+<a href="{$suite_linkx_url|htmlspecialchars}">Change your password on LinkX</a>.
+</td>
+</tr>
+{else}
 <tr>
 <td width="150" align="right">
 <b>New Password</b>
@@ -240,6 +251,7 @@ and <span id="max_banner_bytes">{$config.banner_max_bytes|tnumber_format}</span>
 <input type="password" size="20" name="confirm_password" id="confirm_password" value="" />
 </td>
 </tr>
+{/if}
 
 <tr>
 <td align="center" colspan="2">
@@ -255,4 +267,4 @@ and <span id="max_banner_bytes">{$config.banner_max_bytes|tnumber_format}</span>
 
 
 
-{include filename="global-footer.tpl"}
+{include filename="global-footer.tpl"}

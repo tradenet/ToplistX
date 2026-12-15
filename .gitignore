@@ -5,3 +5,5 @@ data/*
 
 # Suite API keys (secrets); template: includes/suite-keys.example.php
 /includes/suite-keys.php
+# Shared member login: LinkX address and key; template includes/suite-login-config.example.php
+/includes/suite-login-config.php

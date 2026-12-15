@@ -25,6 +25,11 @@
 <td colspan="2">
 Enter your e-mail address below to locate your account.  An e-mail message will be sent to this address with a link you will need to visit
 in order to reset your account password.
+{if $suite_linkx_url}
+<br /><br />
+If your account is linked to your LinkX account, you log in there instead:
+<a href="{$suite_linkx_url|htmlspecialchars}">reset your password on LinkX</a>.
+{/if}
 </td>
 </tr>
 
@@ -64,4 +69,4 @@ Please fix the following errors:<br />
 </form>
 
 
-{include filename="global-footer.tpl"}
+{include filename="global-footer.tpl"}

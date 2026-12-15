@@ -80,6 +80,14 @@ view your stats, get banners and links to use, and edit your account.
 <button type="submit">Login</button>
 </td>
 </tr>
+
+{if $suite_login_url}
+<tr>
+<td align="center" colspan="2">
+Have a LinkX account? <a href="{$suite_login_url|htmlspecialchars}"><b>Log in with LinkX</b></a>
+</td>
+</tr>
+{/if}
 </table>
 </div>
 
@@ -87,4 +95,4 @@ view your stats, get banners and links to use, and edit your account.
 </form>
 
 
-{include filename="global-footer.tpl"}
+{include filename="global-footer.tpl"}

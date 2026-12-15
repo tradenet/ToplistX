@@ -58,7 +58,24 @@ if( $C['accounts_status'] == 'closed' )
     return;
 }
 
-if( isset($functions[$_REQUEST['r']]) && function_exists($functions[$_REQUEST['r']]) )
+// Shared member login (includes/suite-login.php)
+require_once("{$GLOBALS['BASE_DIR']}/includes/suite-login.php");
+$t->assign('suite_login_url', SuiteLoginConfig() ? "{$C['install_url']}/suite-login.php" : '');
+$t->assign('suite_linkx_url', SuiteLoginConfig() ? SuiteLoginConfig()['linkx_url'] . '/account.php?r=showedit' : '');
+$t->assign('suite_linked', FALSE);
+
+// Actions that change an account take their fields from a POST only: a link from
+// another site (which still carries the SameSite=Lax cookie) must not change one
+$post_only = array('accountadd' => 'tlxShAccountAdd',
+                   'accountupdate' => 'tlxShAccountEdit');
+
+if( !is_string($_REQUEST['r']) ) $_REQUEST['r'] = '';
+
+if( isset($post_only[$_REQUEST['r']]) && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' )
+{
+    call_user_func($post_only[$_REQUEST['r']]);
+}
+else if( isset($functions[$_REQUEST['r']]) && function_exists($functions[$_REQUEST['r']]) )
 {
     call_user_func($functions[$_REQUEST['r']]);
 }
@@ -163,6 +180,8 @@ function tlxShAccountEdit($errors = null)
     if( !is_array($categories) ) $categories = array();
     $fields =& GetUserAccountFields($account);
 
+    $t->assign('suite_linked', SuiteLoginRequired($account['username']));
+
     $account['banner_width'] = ($account['banner_width'] ? $account['banner_width'] : '');
     $account['banner_height'] = ($account['banner_height'] ? $account['banner_height'] : '');
 
@@ -244,7 +263,12 @@ function tlxAccountEdit()
     $v->Register($_REQUEST['email'], V_EMAIL, $L['INVALID_EMAIL']);
     $v->Register($_REQUEST['site_url'], V_URL, sprintf($L['INVALID_URL'], $L['SITE_URL']));
 
-    if( !empty($_REQUEST['new_password']) )
+    if( !empty($_REQUEST['new_password']) && SuiteLoginRequired($account['username']) )
+    {
+        $v->SetError($L['SUITE_PASSWORD_ON_LINKX']);
+        $_REQUEST['password'] = $account['password'];
+    }
+    else if( !empty($_REQUEST['new_password']) )
     {
         $v->Register($_REQUEST['new_password'], V_LENGTH, $L['PASSWORD_LENGTH'], '4,9999');
         $v->Register($_REQUEST['new_password'], V_NOT_EQUALS, $L['USERNAME_IS_PASSWORD'], $account['username']);
@@ -648,7 +672,8 @@ function tlxPasswordReset($errors = null)
     // form cannot be used to find out which addresses are registered
     $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `email`=?', array($_REQUEST['email']));
 
-    if( !$account || $account['status'] != STATUS_ACTIVE || !empty($account['suspended']) )
+    // A linked account's password is on LinkX (the reset page says so)
+    if( !$account || $account['status'] != STATUS_ACTIVE || !empty($account['suspended']) || SuiteLoginRequired($account['username']) )
     {
         $t->assign('account', array('email' => $_REQUEST['email']));
         $t->display('accounts-password-reset-confirm.tpl');
@@ -692,6 +717,11 @@ function tlxPasswordResetConfirmed($errors = null)
         if( !$account )
         {
             $t->assign('error', $L['INVALID_CONFIRMATION']);
+        }
+        else if( SuiteLoginRequired($account['username']) )
+        {
+            // A link sent before the account was linked
+            $t->assign('error', $L['SUITE_PASSWORD_ON_LINKX']);
         }
         else
         {
