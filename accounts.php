@@ -64,6 +64,9 @@ $t->assign('suite_login_url', SuiteLoginConfig() ? "{$C['install_url']}/suite-lo
 $t->assign('suite_linkx_url', SuiteLoginConfig() ? SuiteLoginConfig()['linkx_url'] . '/account.php?r=showedit' : '');
 $t->assign('suite_linked', FALSE);
 
+// The login and logout forms' token (includes/common.php, LoginFormToken)
+$t->assign('login_token', LoginFormToken());
+
 // Actions that change an account take their fields from a POST only: a link from
 // another site (which still carries the SameSite=Lax cookie) must not change one
 $post_only = array('accountadd' => 'tlxShAccountAdd',
@@ -90,6 +93,14 @@ function tlxAccountLogout()
 {
     global $C, $DB, $L, $t;
 
+    // Logging out takes a POST with the form's token, so a link or another site
+    // cannot log a member out
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !LoginFormTokenValid() )
+    {
+        tlxShAccountOverview();
+        return;
+    }
+
     if( isset($_COOKIE['toplistxaccount']) && is_string($_COOKIE['toplistxaccount']) )
     {
         parse_str($_COOKIE['toplistxaccount'], $cookie);
@@ -104,19 +115,15 @@ function tlxAccountLogout()
 
     SetSecureCookie('toplistxaccount', '', time() - 3600, '/', $C['cookie_domain']);
 
-    $t->assign('logged_out', TRUE);
-
-    tlxShAccountLogin();
+    tlxShAccountLogin(null, TRUE);
 }
 
-function tlxShAccountLogin($errors = null)
+function tlxShAccountLogin($errors = null, $logged_out = FALSE)
 {
     global $C, $DB, $L, $t;
 
-    if( !isset($t->vars['logged_out']) )
-    {
-        $t->assign('logged_out', FALSE);
-    }
+    // The template's variables are private: pass "logged out" in, not through $t->vars
+    $t->assign('logged_out', $logged_out);
     
     // The login form shows the username again; it must be a plain string
     if( !isset($_REQUEST['login_username']) || !is_string($_REQUEST['login_username']) )
@@ -126,7 +133,6 @@ function tlxShAccountLogin($errors = null)
     
     $t->assign_by_ref('errors', $errors);
     $t->assign_by_ref('login', $_REQUEST);
-    $t->assign('login_token', LoginFormToken());
 
     $t->display('accounts-login.tpl');
 }

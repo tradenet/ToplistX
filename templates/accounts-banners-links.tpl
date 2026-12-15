@@ -5,7 +5,7 @@
 <a href="{$config.install_url}/accounts.php?r=edit">Edit Account</a> : 
 <a href="{$config.install_url}/accounts.php?r=overview">Overview</a> : 
 <a href="mailto:{$config.from_email}">E-mail Administrator</a> :
-<a href="{$config.install_url}/accounts.php?r=logout">Log Out</a>
+<form method="POST" action="{$config.install_url}/accounts.php" style="display: inline;"><input type="hidden" name="r" value="logout" /><input type="hidden" name="login_token" value="{$login_token|htmlspecialchars}" /><button type="submit" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer;">Log Out</button></form>
 </div>
 
 <br />
