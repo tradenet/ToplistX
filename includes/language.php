@@ -33,6 +33,7 @@ $GLOBALS['L']['DESCRIPTION_LENGTH'] = 'Your description must be between %d and %
 $GLOBALS['L']['TITLE_LENGTH'] = 'Your site title must be between %d and %d characters';
 $GLOBALS['L']['INVALID_LOGIN'] = 'Invalid account username and/or password';
 $GLOBALS['L']['EXPIRED_LOGIN'] = 'Your login session has expired, please login again';
+$GLOBALS['L']['LOGIN_FORM_EXPIRED'] = 'The login form has expired; please log in again';
 $GLOBALS['L']['LOGIN_THROTTLED'] = 'Too many failed logins from your address; please try again in 15 minutes';
 $GLOBALS['L']['ACCOUNT_SUSPENDED'] = 'This account has been suspended';
 $GLOBALS['L']['ACCOUNT_PENDING'] = 'This account has not yet been confirmed or is still pending approval';

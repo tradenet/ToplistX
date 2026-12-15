@@ -92,6 +92,7 @@ Have a LinkX account? <a href="{$suite_login_url|htmlspecialchars}"><b>Log in wi
 </div>
 
 <input type="hidden" name="r" value="overview">
+<input type="hidden" name="login_token" value="{$login_token|htmlspecialchars}" />
 </form>
 
 

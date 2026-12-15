@@ -126,6 +126,7 @@ function tlxShAccountLogin($errors = null)
     
     $t->assign_by_ref('errors', $errors);
     $t->assign_by_ref('login', $_REQUEST);
+    $t->assign('login_token', LoginFormToken());
 
     $t->display('accounts-login.tpl');
 }

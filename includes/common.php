@@ -1575,12 +1575,18 @@ function ValidAccountLogin()
 
     $error = $L['INVALID_LOGIN'];
 
-    if( isset($_REQUEST['login_username']) && isset($_REQUEST['login_password']) )
+    // A login takes its fields from a POST only, never from a link (where the password
+    // would end up in logs), and only with the login form's token (no login CSRF)
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['login_username']) && isset($_POST['login_password']) )
     {
-        $username = Request('login_username', '');
-        $password = Request('login_password', '');
+        $username = $_POST['login_username'];
+        $password = $_POST['login_password'];
 
-        if( LoginThrottled('account') )
+        if( !LoginFormTokenValid() )
+        {
+            $error = $L['LOGIN_FORM_EXPIRED'] ?? 'The login form has expired; please log in again';
+        }
+        else if( LoginThrottled('account') )
         {
             $error = $L['LOGIN_THROTTLED'] ?? 'Too many failed logins; please try again later';
         }
@@ -2462,6 +2468,43 @@ function SetSecureCookie($name, $value, $expires, $path = '/', $domain = '')
                                    'secure' => RequestIsHttps(),
                                    'httponly' => TRUE,
                                    'samesite' => 'Lax'));
+}
+
+// The account login form carries a token that must match a cookie of this site
+// (double submit), so another site cannot log a visitor in to an account of its
+// choosing (login CSRF). On HTTPS the __Host- prefix keeps other sites under the
+// same domain from setting that cookie.
+function LoginFormCookieName()
+{
+    return RequestIsHttps() ? '__Host-toplistx_login' : 'toplistx_login';
+}
+
+// The token for the login form, set as a cookie if the visitor has none yet
+function LoginFormToken()
+{
+    $name = LoginFormCookieName();
+    $token = $_COOKIE[$name] ?? '';
+
+    if( !is_string($token) || !preg_match('~^[0-9a-f]{64}$~', $token) )
+    {
+        $token = RandomToken(32);
+        setcookie($name, $token, array('expires' => 0,
+                                       'path' => '/',
+                                       'secure' => RequestIsHttps(),
+                                       'httponly' => TRUE,
+                                       'samesite' => 'Lax'));
+        $_COOKIE[$name] = $token;
+    }
+
+    return $token;
+}
+
+function LoginFormTokenValid()
+{
+    $cookie = $_COOKIE[LoginFormCookieName()] ?? '';
+    $posted = $_POST['login_token'] ?? '';
+
+    return is_string($cookie) && is_string($posted) && preg_match('~^[0-9a-f]{64}$~', $cookie) && hash_equals($cookie, $posted);
 }
 
 // Hex string from a cryptographically secure source
