@@ -33,7 +33,7 @@ of the manual where you can find more information about each specific step.
 <br />
 <br />
 
-You may feel like snooping around your ToplistX installation with an FTP client to see what files have been installed, and that is fine.  What you shouldn't do
+You may feel like looking around your ToplistX installation on the server to see what files have been installed, and that is fine.  What you shouldn't do
 is delete or modify any of the files or directories that have been installed.  All of the changes that you will need to make are done through the control panel.
 You should never try to manually edit any of the files that are located in the ToplistX installation directory or any of it's subdirectories.  Doing so will most
 likely end up with ToplistX no longer functioning properly.  Unless you are specifically instructed for tech support reasons or by the documentation to do
@@ -42,13 +42,13 @@ something with the files, you should avoid modifying them in any way.
 <br />
 <br />
 
-<b class="heading">Remove The install.php Script</b>
+<b class="heading">The install.php Script</b>
 
 <br />
 <br />
 
-While there is very little danger in leaving the install.php script on your server, for enhanced security it is recommended that you remove that file after
-you have successfully setup your MySQL information and received your username and password for the control panel.
+On the suite's server, deploy ToplistX once more after the installer has run (<code>./deploy.sh</code>, see <a href="installation.html">Installation</a>):
+the deploy removes <code>admin/install.php</code> from an installed ToplistX.  On another server, delete it yourself.
 
 <br />
 <br />

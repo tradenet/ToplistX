@@ -1487,21 +1487,6 @@ function VerifyCaptcha(&$v, string $action)
     }
 }
 
-function CheckDsbl($ip_address)
-{
-    list($a, $b, $c, $d) = explode('.', $ip_address);
-
-    $hostname = "$d.$c.$b.$a.list.dsbl.org";
-    $ip_address = gethostbyname("$d.$c.$b.$a.list.dsbl.org");
-
-    if( $hostname != $ip_address )
-    {
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
 function NullIfEmpty(&$string)
 {
     if( IsEmptyString($string) )

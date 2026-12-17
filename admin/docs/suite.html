@@ -1,0 +1,88 @@
+<html>
+<head>
+    <title>ToplistX Documentation</title>
+    <link rel="stylesheet" type="text/css" href="style.css" />
+</head>
+<body>
+
+<div align="center">
+<span class="large">ToplistX in the Suite</span>
+</div>
+
+<br />
+
+<div class="centered">
+<div class="main-content">
+
+<div style="position: relative; float: right;"><a href="index.html">Table of Contents</a></div>
+
+<b class="heading">ToplistX in the suite</b>
+
+<br />
+<br />
+
+ToplistX runs next to LinkX, TradeX and TGPX on the same site, with NetPanel as the admin panel.
+
+<br />
+<br />
+
+<b class="heading">Accounts made on LinkX</b>
+
+<br />
+<br />
+
+LinkX's signup form can open a ToplistX account together with the member's LinkX account,
+      with the same password. ToplistX's own signup checks run on it, as on its own form, and the account is linked to the LinkX member.
+
+<br />
+<br />
+
+<b class="heading">Logging in through LinkX</b>
+
+<br />
+<br />
+
+A linked account logs in only through LinkX: the member logs in there and opens ToplistX
+      from the account overview, or uses "Log in with LinkX" on ToplistX's login page. The account's own password, password reset and
+      password change are refused, and say so. LinkX ends the account's sessions when the member's password changes there or the member
+      logs out.
+      <br /><br />
+      An account made before the suite is linked once: the member opens ToplistX from LinkX, then logs in with the account's own
+      username and password, and ToplistX links it. LinkX's address and ToplistX's key are in <code>includes/suite-login-config.php</code> (not in git); without it every
+      account logs in with its own password as before.
+
+<br />
+<br />
+
+<b class="heading">NetPanel</b>
+
+<br />
+<br />
+
+NetPanel, the suite's admin panel, shows ToplistX's figures and opens its control panel already logged in, as the
+      <code>administrator</code> account: it asks ToplistX's suite API (<code>admin/api.php</code>) for a single-use login link that
+      is valid for 60 seconds. NetPanel can also run some of ToplistX's actions: approve the waiting accounts, run the stats jobs, and rebuild the ranking pages. They run ToplistX's own control panel or cron
+      code, with its usual checks and e-mails.
+      <br /><br />
+      The API answers only signed requests, with the keys in <code>includes/suite-keys.php</code> (not in git; <code>wire.php</code> writes them),
+      and only from in-house addresses, like the rest of the control panel.
+
+<br />
+<br />
+
+<b class="heading">Turnstile</b>
+
+<br />
+<br />
+
+The public forms use the suite's shared Cloudflare Turnstile check; see
+      <a href="verification-codes.html">Cloudflare Turnstile</a>.
+
+<br />
+<br />
+
+</div>
+</div>
+
+</body>
+</html>

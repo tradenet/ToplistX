@@ -37,7 +37,7 @@ to change this setting.<br /><br />
 <b>ToplistX URL</b> - This is the the base URL where ToplistX is installed on your server<br /><br />
 
 <b>Banner URL</b> - This is the URL that points to the directory on your server where you want member banners stored if you choose the option to download and
-serve them from your server.  This should point to an empty directory with 777 permissions that is located inside the Document Root.<br /><br />
+serve them from your server.  This should point to an empty directory inside the Document Root.  The directory must be writable by ToplistX's own user, not by everyone (do not use 777 or 666).  On the suite's server, the folders and page files ToplistX may write are listed in the server's <code>apps.tsv</code>; add a new one in its <code>extra</code> column, render, and run <code>sudo sh ~/suite/out/permissions/toplistx.sh</code>.<br /><br />
 
 <b>Cookie Domain</b> - The domain name to use when setting cookies.  This must contain the domain name of the website where ToplistX is installed.<br /><br />
 
@@ -176,20 +176,19 @@ you could select any of the 30x HTTP status codes.<br /><br />
 </ul>
 
 
-<b class="heading">Verification Code Settings</b>
+<b class="heading">Cloudflare Turnstile</b>
 
 <br />
 <br />
 
-Please also review the <a href="verification-codes.html">Verification Codes</a> section of this manual
+Please also read the <a href="verification-codes.html">Cloudflare Turnstile</a> section of this manual.
 
 <ul>
-<b>Font Directory</b> - The full directory path to the location of the ToplistX fonts directory.<br /><br />
-<b>Code Length</b> - The minimum and maximum number of characters that will appear in a verification code.<br /><br />
-<b>Use words file for verification codes</b> - Check this box to use the values stored in the words file for the verification codes.<br /><br />
-<b>Require verification code on account creation interface</b> - Check this box to require a verification code during account submission.<br /><br />
-<b>Require verification code on account rating interface</b> - Check this box to require a verification code for surfers rating your member sites.<br /><br />
-<b>Require verification code on account comment submission interface</b> - Check this box to require a verification code for surfers leaving comments on your member sites.
+<b>Site Key</b> - The Turnstile widget's Site Key from the Cloudflare dashboard.  It is shown in the forms' pages.<br /><br />
+<b>Secret Key</b> - The widget's Secret Key.  It is never shown again after saving: leave the field empty to keep the saved key.<br /><br />
+<b>Require Turnstile on the account signup form</b> - Check this box to ask for the check when an account is created.<br /><br />
+<b>Require Turnstile on the rating and comment forms</b> - Check this box to ask for it when surfers rate or comment on your member sites.<br /><br />
+A ticked form refuses every submission until both keys are entered, and the settings are not saved while a form is ticked and a key is missing.
 </ul>
 
 

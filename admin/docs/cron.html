@@ -28,6 +28,27 @@ times, backup your database, run the account scanner, etc.
 <br />
 <br />
 
+<b class="heading">On the Suite Server</b>
+
+<br />
+<br />
+
+On the suite's server you do not write these entries yourself: <code>setup.sh crons</code> (NetPanel repository,
+<code>server/INSTALL.md</code>) installs ToplistX's crontab for its own user, <code>toplistx</code>, and the output goes to
+<code>/var/log/suite-apps/toplistx/cron.log</code>.  It runs:
+<ul>
+<li><code>0 * * * *</code> &nbsp; <code>cron.php --hourly-stats</code></li>
+<li><code>5 * * * *</code> &nbsp; <code>cron.php --rebuild</code> - rebuild the ranking pages</li>
+<li><code>0 0 * * *</code> &nbsp; <code>cron.php --daily-stats</code></li>
+<li><code>0 6 * * *</code> &nbsp; <code>cron.php --backup data.txt</code> - the daily backup</li>
+<li><code>0 0 * * 0</code> &nbsp; <code>cron.php --optimize</code> - the weekly database optimisation</li>
+</ul>
+To change the times, change them in <code>render.sh</code>, render again and run <code>setup.sh crons</code>.  The rest of this page
+explains the entries, and is what you need on a server without the suite's tools.
+
+<br />
+<br />
+
 <b class="heading">Crontab Entries</b>
 
 <br />

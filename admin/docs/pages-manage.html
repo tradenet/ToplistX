@@ -100,9 +100,7 @@ window where you will be able to enter the information for the new page.  Each o
 </td>
 <td>
 Enter the URL that you would like to use for the new page.  The base URL of your site will already be filled in, so you only need
-to fill in the remaining part of the URL.  If this points to a directory that does not yet exist, you will need to create the directory and set it's
-permissions to 777.  If this points to a file that already exists, the file should be deleted or have it's permissions changed to 666; note that the
-existing file will be overwritten if you simply change it's permissions and do not rename it.
+to fill in the remaining part of the URL.  The file, or the folder for a new file, must be writable by ToplistX's own user, not by everyone (do not use 777 or 666).  On the suite's server, the folders and page files ToplistX may write are listed in the server's <code>apps.tsv</code>; add a new one in its <code>extra</code> column, render, and run <code>sudo sh ~/suite/out/permissions/toplistx.sh</code>.  An existing file with the same name is overwritten.
 </td>
 </tr>
 
@@ -160,7 +158,7 @@ window where you will be able to enter the information for the new pages.  Each 
 <b>Base URL</b>
 </td>
 <td>
-Enter a URL that points to the directory on your server where you want the ranking pages created.  This directory should have 777 permissions.
+Enter a URL that points to the directory on your server where you want the ranking pages created.  This directory must be writable by ToplistX's own user, not by everyone (do not use 777 or 666).  On the suite's server, the folders and page files ToplistX may write are listed in the server's <code>apps.tsv</code>; add a new one in its <code>extra</code> column, render, and run <code>sudo sh ~/suite/out/permissions/toplistx.sh</code>.
 </td>
 </tr>
 <tr>
