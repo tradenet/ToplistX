@@ -203,7 +203,7 @@ function ConvertData()
     foreach( $banners as $banner )
     {
         @copy("{$vars['BANNER_DIR']}/$banner", "{$C['banner_dir']}/$banner");
-        @chmod("{$C['banner_dir']}/$banner", 0666);
+        @chmod("{$C['banner_dir']}/$banner", $GLOBALS['FILE_PERMISSIONS']);
     }
 
     

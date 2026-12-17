@@ -41,7 +41,7 @@ serve them from your server.  This should point to an empty directory inside the
 
 <b>Cookie Domain</b> - The domain name to use when setting cookies.  This must contain the domain name of the website where ToplistX is installed.<br /><br />
 
-<b>Page Permissions</b> - The file permissions to set on the generated ranking pages.
+<b>Page Permissions</b> - The file permissions to set on the generated ranking pages, as three octal digits.  The web server must be able to read the pages, and nobody else should be able to write them: use 644, or 660 on the suite's server, where nginx reads ToplistX's files through ToplistX's group.  A value that lets everyone write (such as the old default, 666) is refused, and pages are never built that way.
 <br /><br />
 
 <b>E-mail Address</b> - This is the e-mail address will appear in the From field of all e-mails sent by ToplistX<br /><br />

@@ -240,7 +240,9 @@ function binb2hex(binarray)
 
         <div class="fieldgroup">
             <label for="page_permissions">Page Permissions:</label>
-            <input type="text" name="page_permissions" id="page_permissions" size="5" value="<?PHP echo $C['page_permissions']; ?>" />
+            <input type="text" name="page_permissions" id="page_permissions" size="5" value="<?PHP
+                // An older default (666) let everyone write the pages: offer it without that
+                echo preg_match('~^[0-7]{3}$~', (string)$C['page_permissions']) ? sprintf('%03o', octdec($C['page_permissions']) & ~0002) : $C['page_permissions']; ?>" />
         </div>
 
         <div class="fieldgroup">

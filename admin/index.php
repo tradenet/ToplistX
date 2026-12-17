@@ -2674,6 +2674,8 @@ function tlxGeneralSettingsSave()
         $v->Register($_REQUEST[$field], V_EMPTY, "The $name field is required");
     }
 
+    $v->Register($_REQUEST['page_permissions'], V_REGEX, "The 'Page Permissions' value must be three octal digits and must not let everyone write the pages (for example 644, or 660 on the suite's server)", '~^[0-7][0-7][0145]$~');
+
     $_REQUEST['return_percent'] /= 100;
     $_REQUEST['document_root'] = preg_replace('~/$~', '', $_REQUEST['document_root']);
     $_REQUEST['install_url'] = preg_replace('~/$~', '', $_REQUEST['install_url']);

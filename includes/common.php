@@ -18,7 +18,7 @@ $GLOBALS['VERSION'] = '1.0.0-SS';
 $GLOBALS['RELEASE'] = 'November 21, 2010 09:09';
 $GLOBALS['BASE_DIR'] = realpath(dirname(__FILE__) . '/..');
 $GLOBALS['ADMIN_DIR'] = "{$GLOBALS['BASE_DIR']}/admin";
-$GLOBALS['FILE_PERMISSIONS'] = 0666;
+$GLOBALS['FILE_PERMISSIONS'] = 0644;   // never writable by everyone
 $GLOBALS['DEFAULT_PAGINATION'] = array('total' => 0, 'pages' => 0, 'page' => 1, 'limit' => 0, 'start' => 0, 'end' => 0, 'prev' => 0, 'next' => 0);
 $GLOBALS['L'] = array();
 $GLOBALS['DEBUG'] = FALSE;
@@ -94,7 +94,7 @@ function ConfigDefaults()
                  'turnstile_secret_key' => '',
                  'account_add_captcha' => 0,
                  'rate_captcha' => 0,
-                 'page_permissions' => '666',
+                 'page_permissions' => '644',
                  'confirm_approve_process' => 1,
                  'confirm_account_delete' => 1,
                  'confirm_account_lock' => 1,
@@ -361,14 +361,6 @@ function RebuildPages($callback = null)
     if( $wouldblock ) return;
 
 
-    if( !preg_match('~^\d\d\d$~', $C['page_permissions']) )
-    {
-        $C['page_permissions'] = $GLOBALS['FILE_PERMISSIONS'];
-    }
-    else
-    {
-        $C['page_permissions'] = octdec('0'.$C['page_permissions']);
-    }
 
     // Cache items
     $GLOBALS['ICON_CACHE'] =& $DB->FetchAll('SELECT * FROM `tlx_icons`', array(), 'icon_id');
@@ -400,7 +392,7 @@ function RebuildPages($callback = null)
 
     flock($fd, LOCK_UN);
     fclose($fd);
-    @chmod("{$GLOBALS['BASE_DIR']}/data/_build_lock", 0666);
+    @chmod("{$GLOBALS['BASE_DIR']}/data/_build_lock", 0660);
 }
 
 function BuildPage($page)
@@ -439,18 +431,24 @@ function BuildPage($page)
     flock($fd, LOCK_UN);
     fclose($fd);
     
-    // Set file permissions - default to 0666 if not configured
-    $permissions = 0666; // Default: read/write for everyone
-    if (!empty($C['page_permissions'])) {
-        if (is_numeric($C['page_permissions'])) {
-            $permissions = octdec('0' . $C['page_permissions']);
-        } else {
-            $permissions = $C['page_permissions'];
-        }
-    }
-    @chmod($file_path, $permissions);
+    @chmod($file_path, PageMode());
 
     $t->cleanup();
+}
+
+/**
+ * The mode for built pages, from the Page Permissions setting (three octal digits). BuildPages used
+ * to convert the setting and BuildPage converted it again, so rebuilt pages got 0043; the setting
+ * is now read in one place. A page is never writable by everyone, whatever an older setting says.
+ */
+function PageMode()
+{
+    global $C;
+
+    $setting = (string)($C['page_permissions'] ?? '');
+    $mode = preg_match('~^[0-7]{3}$~', $setting) ? octdec($setting) : $GLOBALS['FILE_PERMISSIONS'];
+
+    return $mode & ~0002;
 }
 
 function &LoadAccounts($query, $binds, $ranks, &$fillranks, $storeranks = FALSE, $storecatranks = FALSE, $stats = '')
