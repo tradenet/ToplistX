@@ -92,7 +92,7 @@ function checkFilename()
 
           <div class="fieldgroup">
             <label for="filename">Page URL:</label>
-            <?php echo 'http://' . $_SERVER['HTTP_HOST'] . '/'; ?><input type="text" name="filename" id="filename" size="50" value="<?php echo $_REQUEST['filename']; ?>" />
+            <?php echo (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . '/'; ?><input type="text" name="filename" id="filename" size="50" value="<?php echo $_REQUEST['filename']; ?>" />
           </div>
 
           <div class="fieldgroup">

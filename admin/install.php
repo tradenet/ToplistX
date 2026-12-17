@@ -60,7 +60,7 @@ function Initialize()
                 RecompileTemplates();
 
                 // Display initialization finished screen
-                $t->assign('control_panel', "http://{$_SERVER['HTTP_HOST']}" . dirname($_SERVER['REQUEST_URI']) . "/index.php");
+                $t->assign('control_panel', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}" . dirname($_SERVER['REQUEST_URI']) . "/index.php");
                 $t->assign('mode', 'login');
                 echo $t->parse($template);
             }

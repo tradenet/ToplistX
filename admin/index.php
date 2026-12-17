@@ -1110,7 +1110,7 @@ function tlxShPagesRecompile()
     $result = $DB->Query('SELECT * FROM `tlx_pages`');
     while( $page = $DB->NextRow($result) )
     {
-        echo "Recompiling http://{$_SERVER['HTTP_HOST']}/" . htmlspecialchars($page['filename']) . "<br />";
+        echo "Recompiling " . (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/" . htmlspecialchars($page['filename']) . "<br />";
         if( $buffering )
         {
             echo '<span style="display: none">'.str_repeat('x', $buffering).'</span>';

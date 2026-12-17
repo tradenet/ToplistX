@@ -15,9 +15,9 @@ if (!isset($errstr)) {
 
 // Settings that depend on this server; the rest come from ConfigDefaults()
 $defaults = array('document_root' => $_SERVER['DOCUMENT_ROOT'],
-                  'install_url' => "http://{$_SERVER['HTTP_HOST']}" . preg_replace('~/admin/index\.php.*~', '', $_SERVER['REQUEST_URI']),
-                  'forward_url' => "http://{$_SERVER['HTTP_HOST']}/",
-                  'alternate_out_url' => "http://{$_SERVER['HTTP_HOST']}/",
+                  'install_url' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}" . preg_replace('~/admin/index\.php.*~', '', $_SERVER['REQUEST_URI']),
+                  'forward_url' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/",
+                  'alternate_out_url' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/",
                   'cookie_domain' => preg_replace('~www\.~', '', $_SERVER['HTTP_HOST']),
                   'from_email' => 'noreply@' . preg_replace('~www\.~', '', $_SERVER['HTTP_HOST']),
                   'secret_key' => RandomToken());

@@ -29,7 +29,7 @@ include_once('includes/header.php');
             <label for="pages">Pages:</label>
             <select name="pages[]" id="pages" multiple="multiple" size="10">
               <?php
-              $pages =& $DB->FetchAll('SELECT `page_id`,`filename`,CONCAT(?, `filename`) AS `page_url` FROM `tlx_pages` ORDER BY `filename`', array("http://{$_SERVER['HTTP_HOST']}/"));
+              $pages =& $DB->FetchAll('SELECT `page_id`,`filename`,CONCAT(?, `filename`) AS `page_url` FROM `tlx_pages` ORDER BY `filename`', array((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/"));
               echo OptionTagsAdv($pages, '', 'page_id', 'page_url', 70);
               ?>
             </select>

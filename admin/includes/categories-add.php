@@ -21,7 +21,7 @@ if( !isset($_REQUEST['download_banners']) ) $_REQUEST['download_banners'] = 0;
 if( !isset($_REQUEST['host_banners']) ) $_REQUEST['host_banners'] = 0;
 if( !isset($_REQUEST['category_id']) ) $_REQUEST['category_id'] = '';
 
-$defaults = array('forward_url' => 'http://' . $_SERVER['HTTP_HOST'] . '/',
+$defaults = array('forward_url' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . '/',
                   'title_min_length' => 10,
                   'title_max_length' => 100,
                   'desc_min_length' => 10,

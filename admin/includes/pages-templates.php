@@ -4,7 +4,7 @@ if( !defined('ToplistX') ) die("Access denied");
 if( !isset($GLOBALS['message']) ) $GLOBALS['message'] = '';
 if( !isset($GLOBALS['errstr']) ) $GLOBALS['errstr'] = '';
 
-$pages =& $DB->FetchAll('SELECT `page_id`,`filename`,CONCAT(?, `filename`) AS `page_url` FROM `tlx_pages` ORDER BY `filename`', array("http://{$_SERVER['HTTP_HOST']}/"));
+$pages =& $DB->FetchAll('SELECT `page_id`,`filename`,CONCAT(?, `filename`) AS `page_url` FROM `tlx_pages` ORDER BY `filename`', array((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/"));
 
 include_once('includes/header.php');
 include_once('includes/menu.php');
@@ -181,7 +181,7 @@ $(function()
 
 
     <div class="heading">
-      Editing template for <a href="<?php echo "http://{$_SERVER['HTTP_HOST']}/{$_REQUEST['page']['filename']}"; ?>" target="_blank" style="text-decoration: none;"><?php echo "http://{$_SERVER['HTTP_HOST']}/{$_REQUEST['page']['filename']}"; ?></a>
+      Editing template for <a href="<?php echo (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/{$_REQUEST['page']['filename']}"; ?>" target="_blank" style="text-decoration: none;"><?php echo (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/{$_REQUEST['page']['filename']}"; ?></a>
     </div>
 
     <div class="centered margin-top" style="font-weight: bold">

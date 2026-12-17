@@ -6,8 +6,8 @@
     <?php echo $item['page_id']; ?>
   </td>
   <td>
-    <a href="<?php echo "http://{$_SERVER['HTTP_HOST']}/{$item['filename']}"; ?>" target="_blank">
-    <?php echo StringChopTooltip("http://{$_SERVER['HTTP_HOST']}/{$item['filename']}", 75); ?>
+    <a href="<?php echo (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/{$item['filename']}"; ?>" target="_blank">
+    <?php echo StringChopTooltip((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . "://{$_SERVER['HTTP_HOST']}/{$item['filename']}", 75); ?>
     </a>
   </td>
   <td>
