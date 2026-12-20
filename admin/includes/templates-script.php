@@ -55,7 +55,7 @@ function checkForm()
 
     <?php if( !is_writable("{$GLOBALS['BASE_DIR']}/templates/{$_REQUEST['loaded_template']}") ): ?>
     <div class="alert margin-top">
-      The template file <?php echo $_REQUEST['loaded_template']; ?> is not writeable and needs to have it's permissions changed to 666.
+      The template file <?php echo $_REQUEST['loaded_template']; ?> is not writable by the PHP user: make it owned by the PHP user with permissions 660 (not 666).
     </div>
     <?php endif; ?>
 

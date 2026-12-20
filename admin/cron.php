@@ -157,7 +157,7 @@ function CommandLineBackup($filename)
     
     StoreValue('last_backup', MYSQL_NOW);
     
-    @chmod($filename, 0644);
+    @chmod($filename, 0640);   // a database backup: not readable by everyone
 }
 
 function CommandLineRestore($filename)

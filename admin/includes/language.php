@@ -16,7 +16,7 @@ include_once('includes/menu.php');
 
     <?php if( !is_writable("{$GLOBALS['BASE_DIR']}/includes/language.php") ): ?>
     <div class="alert margin-top">
-      The language file <?php echo "{$GLOBALS['BASE_DIR']}/includes/language.php"; ?> is not writeable and needs to have it's permissions changed to 666.
+      The language file <?php echo "{$GLOBALS['BASE_DIR']}/includes/language.php"; ?> is not writable by the PHP user: make it owned by the PHP user with permissions 660 (not 666).
     </div>
     <?php endif; ?>
 

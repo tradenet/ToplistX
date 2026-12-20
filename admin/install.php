@@ -146,7 +146,7 @@ function TemplatesTest()
     {
         if( !is_writeable($filename) )
         {
-            $errors[] = "Template file $filename has incorrect permissions; change to 666";
+            $errors[] = "Template file $filename is not writable by the PHP user; make it owned by the PHP user with permissions 660";
         }
     }
 }
@@ -162,11 +162,11 @@ function FilesTest()
     {
         if( !is_file($file) )
         {
-            $errors[] = "File " . basename($file) . " is missing; please upload this file and set permissions to 666";
+            $errors[] = "File " . basename($file) . " is missing; please upload this file and make it owned by the PHP user with permissions 660";
         }
         else if( !is_writeable($file) )
         {
-            $errors[] = "File " . basename($file) . " has incorrect permissions; change to 666";
+            $errors[] = "File " . basename($file) . " is not writable by the PHP user; make it owned by the PHP user with permissions 660";
         }
     }
 }
@@ -184,11 +184,11 @@ function DirectoriesTest()
     {
         if( !is_dir($dir['dir']) )
         {
-            $errors[] = "Directory {$dir['dir']} is missing; please create this directory" . ($dir['writeable'] === TRUE ? " and set permissions to 777" : '');
+            $errors[] = "Directory {$dir['dir']} is missing; please create this directory" . ($dir['writeable'] === TRUE ? " owned by the PHP user, with permissions 770" : '');
         }
         else if( $dir['writeable'] === TRUE && !is_writeable($dir['dir']) )
         {
-            $errors[] = "Directory {$dir['dir']} has incorrect permissions; change to 777";
+            $errors[] = "Directory {$dir['dir']} is not writable by the PHP user; make it owned by that user with permissions 770";
         }
     }
 }

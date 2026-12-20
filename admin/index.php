@@ -993,7 +993,7 @@ function tlxPageAdd()
 
         if( !is_writable($filename) )
         {
-            $GLOBALS['warn'][] = 'You will not be able to rebuild your pages until you either remove the existing file or change it\'s permissions to 666';
+            $GLOBALS['warn'][] = 'You will not be able to rebuild your pages until you either remove the existing file or make it writable by the PHP user (owned by it, permissions 660)';
         }
         else
         {
@@ -1698,7 +1698,7 @@ function tlxDatabaseBackup()
 
     StoreValue('last_backup', MYSQL_NOW);
 
-    @chmod($filename, 0644);
+    @chmod($filename, 0640);   // a database backup: not readable by everyone
 
     tlxShDatabaseTools();
 }
