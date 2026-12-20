@@ -441,6 +441,66 @@ function BuildPage($page)
  * to convert the setting and BuildPage converted it again, so rebuilt pages got 0043; the setting
  * is now read in one place. A page is never writable by everyone, whatever an older setting says.
  */
+// mysql and mysqldump read the database login from a temporary option file
+// (0600, in PHP's temporary folder), never from their command line, where
+// every user on the server could see the password with ps. FALSE when the
+// file can't be written; the callers then use the built-in PHP backup/restore.
+function MysqlOptionsFile()
+{
+    global $C;
+
+    foreach( array('db_username', 'db_password', 'db_hostname') as $key )
+    {
+        if( preg_match('~[\r\n]~', (string)($C[$key] ?? '')) )
+        {
+            return FALSE;
+        }
+    }
+
+    $file = tempnam(sys_get_temp_dir(), 'tlx-my');
+    if( $file === FALSE )
+    {
+        return FALSE;
+    }
+    @chmod($file, 0600);
+
+    $quote = function($value) { return '"' . str_replace(array('\\', '"'), array('\\\\', '\\"'), (string)$value) . '"'; };
+    $data = "[client]\nuser=" . $quote($C['db_username']) . "\npassword=" . $quote($C['db_password']) . "\nhost=" . $quote($C['db_hostname']) . "\n";
+
+    if( file_put_contents($file, $data) === FALSE )
+    {
+        @unlink($file);
+        return FALSE;
+    }
+
+    return $file;
+}
+
+// The shell command for a mysqldump backup or a mysql restore; it removes the
+// option file when the program ends. A backup is 0640, and mysqldump's messages
+// go to FILE.errors (removed when empty), not into the SQL.
+function MysqlShellCommand($restore, $filename, $options_file, $tables = array())
+{
+    global $C;
+
+    $options = escapeshellarg($options_file);
+
+    if( $restore )
+    {
+        $command = "{$C['mysql']} --defaults-extra-file=$options -f " . escapeshellarg($C['db_name']) .
+                   " <" . escapeshellarg($filename) . " >/dev/null 2>&1";
+    }
+    else
+    {
+        $errors = escapeshellarg("$filename.errors");
+        $command = "umask 027; {$C['mysqldump']} --defaults-extra-file=$options --opt " . escapeshellarg($C['db_name']) . " " .
+                   join(' ', array_keys($tables)) . " >" . escapeshellarg($filename) . " 2>$errors; " .
+                   "[ -s $errors ] || rm -f $errors";
+    }
+
+    return "$command; rm -f $options";
+}
+
 function PageMode()
 {
     global $C;

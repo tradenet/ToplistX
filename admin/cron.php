@@ -137,18 +137,9 @@ function CommandLineBackup($filename)
     $tables = array();
     IniParse("{$GLOBALS['BASE_DIR']}/includes/tables.php", $tables, TRUE);
     
-    if( !$C['safe_mode'] && $C['mysqldump'] )
+    if( !$C['safe_mode'] && $C['mysqldump'] && ($options_file = MysqlOptionsFile()) !== FALSE )
     {
-        $command = "{$C['mysqldump']} " .
-                   "-u" . escapeshellarg($C['db_username']) . " " .
-                   "-p" . escapeshellarg($C['db_password']) . " " .
-                   "-h" . escapeshellarg($C['db_hostname']) . " " .
-                   "--opt " .
-                   escapeshellarg($C['db_name']) . " " .
-                   join(' ', array_keys($tables)) . 
-                   " >" . escapeshellarg($filename) . " 2>&1";
-
-        shell_exec($command);
+        shell_exec(MysqlShellCommand(FALSE, $filename, $options_file, $tables));
     }
     else
     {
@@ -171,17 +162,9 @@ function CommandLineRestore($filename)
     
     $filename = "{$GLOBALS['BASE_DIR']}/data/" . basename($filename);    
     
-    if( !$C['safe_mode'] && $C['mysql'] )
+    if( !$C['safe_mode'] && $C['mysql'] && ($options_file = MysqlOptionsFile()) !== FALSE )
     {
-        $command = "{$C['mysql']} " .
-                   "-u" . escapeshellarg($C['db_username']) . " " .
-                   "-p" . escapeshellarg($C['db_password']) . " " .
-                   "-h" . escapeshellarg($C['db_hostname']) . " " .
-                   "-f " .
-                   escapeshellarg($C['db_name']) . " " .
-                   " <" . escapeshellarg($filename) . " >/dev/null 2>&1";
-
-        shell_exec($command);
+        shell_exec(MysqlShellCommand(TRUE, $filename, $options_file));
     }
     else
     {

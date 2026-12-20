@@ -1669,18 +1669,9 @@ function tlxDatabaseBackup()
     $GLOBALS['message'] = 'Database backup to data/' . h($backup_name) . ' is in progress, allow a few minutes to complete before downloading the backup file';
 
     // Run mysqldump in the background
-    if( $C['shell_exec'] && !empty($C['mysqldump']) )
+    if( $C['shell_exec'] && !empty($C['mysqldump']) && ($options_file = MysqlOptionsFile()) !== FALSE )
     {
-        $command = "{$C['mysqldump']} " .
-                   "-u" . escapeshellarg($C['db_username']) . " " .
-                   "-p" . escapeshellarg($C['db_password']) . " " .
-                   "-h" . escapeshellarg($C['db_hostname']) . " " .
-                   "--opt " .
-                   escapeshellarg($C['db_name']) . " " .
-                   join(' ', array_keys($tables)) .
-                   " >" . escapeshellarg($filename) . " 2>&1 &";
-
-        shell_exec($command);
+        shell_exec('(' . MysqlShellCommand(FALSE, $filename, $options_file, $tables) . ') >/dev/null 2>&1 &');
     }
 
     // Use built in database backup function in the background
@@ -1724,17 +1715,9 @@ function tlxDatabaseRestore()
     $GLOBALS['message'] = 'Database restore is in progress, allow a few minutes before using the software as normal';
 
     // Run mysql in the background
-    if( $C['shell_exec'] && !empty($C['mysql']) )
+    if( $C['shell_exec'] && !empty($C['mysql']) && ($options_file = MysqlOptionsFile()) !== FALSE )
     {
-        $command = "{$C['mysql']} " .
-                   "-u" . escapeshellarg($C['db_username']) . " " .
-                   "-p" . escapeshellarg($C['db_password']) . " " .
-                   "-h" . escapeshellarg($C['db_hostname']) . " " .
-                   "-f " .
-                   escapeshellarg($C['db_name']) . " " .
-                   " <" . escapeshellarg($filename) . " >/dev/null 2>&1 &";
-
-        shell_exec($command);
+        shell_exec('(' . MysqlShellCommand(TRUE, $filename, $options_file) . ') >/dev/null 2>&1 &');
     }
 
     // Use built in database backup function in the background
