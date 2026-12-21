@@ -119,11 +119,8 @@ legend {
           
           <table width="100%">
             <tr>
-              <td align="center" width="50%">
+              <td align="center">
                 <a href="docs/" target="_blank" class="plain-link">Documentation</a>
-              </td>
-              <td align="center" width="50%">
-                <a href="http://forums.unofficialjmbsupport.com" target="_blank" class="plain-link">Tech Support</a>
               </td>
             </tr>
           </table>
