@@ -56,6 +56,10 @@ function ConfigDefaults()
     return array('from_email_name' => 'ToplistX',
                  'email_type' => 0, // MT_PHP, defined further down
                  'mailer' => '/usr/sbin/sendmail',
+                 'smtp_port' => 587,
+                 'smtp_encryption' => 'tls',
+                 'smtp_username' => '',
+                 'smtp_password' => '',
                  'date_format' => 'm-d-Y',
                  'time_format' => 'h:i:s',
                  'dec_point' => '.',
@@ -768,6 +772,10 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
 
         case MT_SMTP:
             $m->host = (string)($C['mailer'] ?? '');
+            $m->port = (int)($C['smtp_port'] ?? 587);
+            $m->encryption = (string)($C['smtp_encryption'] ?? 'tls');
+            $m->username = (string)($C['smtp_username'] ?? '');
+            $m->password = SmtpDecrypt((string)($C['smtp_password'] ?? ''));
             break;
     }
 
@@ -785,6 +793,84 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
     $m->html_body = (string)($message_parts['html'] ?? '');
 
     return $m->Send();
+}
+
+// The SMTP password is stored encrypted in includes/config.php.  The key is kept
+// apart from it, in data/.smtp_key (made on first use, readable by ToplistX only).
+function SmtpKeyFile()
+{
+    return "{$GLOBALS['BASE_DIR']}/data/.smtp_key";
+}
+
+function SmtpKey($create)
+{
+    $file = SmtpKeyFile();
+
+    if( !file_exists($file) )
+    {
+        if( !$create )
+        {
+            return FALSE;
+        }
+
+        $old_umask = umask(0077);
+        $written = @file_put_contents($file, bin2hex(random_bytes(32)), LOCK_EX);
+        umask($old_umask);
+
+        if( $written === FALSE )
+        {
+            return FALSE;
+        }
+        @chmod($file, 0600);
+    }
+
+    $key = @file_get_contents($file);
+    if( $key === FALSE || !preg_match('~^[0-9a-f]{64}$~', trim($key)) )
+    {
+        return FALSE;
+    }
+
+    return hex2bin(trim($key));
+}
+
+// Returns the stored form of a password, or FALSE if the key could not be made
+function SmtpEncrypt($plain)
+{
+    $plain = (string)$plain;
+    if( $plain === '' )
+    {
+        return '';
+    }
+
+    if( ($key = SmtpKey(TRUE)) === FALSE )
+    {
+        return FALSE;
+    }
+
+    $iv = random_bytes(12);
+    $tag = '';
+    $encrypted = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+
+    return $encrypted === FALSE ? FALSE : 'gcm:' . base64_encode($iv . $tag . $encrypted);
+}
+
+function SmtpDecrypt($stored)
+{
+    $stored = (string)$stored;
+    if( strpos($stored, 'gcm:') !== 0 || ($key = SmtpKey(FALSE)) === FALSE )
+    {
+        return '';
+    }
+
+    $data = base64_decode(substr($stored, 4), TRUE);
+    if( $data === FALSE || strlen($data) < 29 )
+    {
+        return '';
+    }
+
+    $plain = openssl_decrypt(substr($data, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($data, 0, 12), substr($data, 12, 16));
+
+    return $plain === FALSE ? '' : $plain;
 }
 
 function IsEmptyString(&$string)

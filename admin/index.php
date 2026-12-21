@@ -2676,6 +2676,25 @@ function tlxGeneralSettingsSave()
         $v->SetError('The SMTP server must be a hostname, optionally followed by :port');
     }
 
+    // SMTP port, encryption and login; an empty password field keeps the saved password
+    $_REQUEST['smtp_port'] = trim((string)($_REQUEST['smtp_port'] ?? ''));
+    $_REQUEST['smtp_encryption'] = (string)($_REQUEST['smtp_encryption'] ?? 'tls');
+    $_REQUEST['smtp_username'] = trim((string)($_REQUEST['smtp_username'] ?? ''));
+    $smtp_password = (string)($_REQUEST['smtp_password'] ?? '');
+    unset($_REQUEST['smtp_password']);
+    if( !preg_match('~^[0-9]{1,5}$~', $_REQUEST['smtp_port']) || $_REQUEST['smtp_port'] < 1 || $_REQUEST['smtp_port'] > 65535 )
+    {
+        $v->SetError('The SMTP port must be a number from 1 to 65535');
+    }
+    if( !in_array($_REQUEST['smtp_encryption'], array('tls', 'ssl', ''), TRUE) )
+    {
+        $v->SetError('Choose an SMTP encryption from the list');
+    }
+    if( preg_match('~[\x00-\x1f\x7f]~', $_REQUEST['smtp_username'] . $smtp_password) )
+    {
+        $v->SetError('The SMTP username and password must not contain control characters');
+    }
+
     // Turnstile: an empty secret field keeps the saved key; a ticked form needs both keys
     $_REQUEST['turnstile_site_key'] = trim((string)($_REQUEST['turnstile_site_key'] ?? ''));
     $_REQUEST['turnstile_secret_key'] = trim((string)($_REQUEST['turnstile_secret_key'] ?? ''));
@@ -2705,6 +2724,18 @@ function tlxGeneralSettingsSave()
     {
         unset($server['message']);
         $_REQUEST = array_merge($_REQUEST, $server);
+    }
+
+    $_REQUEST['smtp_password'] = (string)$C['smtp_password'];
+    if( $smtp_password !== '' )
+    {
+        if( ($_REQUEST['smtp_password'] = SmtpEncrypt($smtp_password)) === FALSE )
+        {
+            $C = array_merge($C, $_REQUEST);
+            $C['smtp_password'] = '';
+            $GLOBALS['errstr'] = 'The SMTP password could not be saved: the data directory is not writable';
+            return tlxShGeneralSettings();
+        }
     }
 
     WriteConfig($_REQUEST);

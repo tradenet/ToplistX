@@ -14,6 +14,9 @@
 // limitations under the License.
 
 
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception as PHPMailerException;
+
 class Mailer
 {
     // Set by SendMail() in includes/common.php
@@ -25,6 +28,10 @@ class Mailer
     public string $html_body = '';
     public int $mailer = 0; // MT_PHP
     public string $host = '';     // SMTP server, optionally host:port
+    public int $port = 587;
+    public string $username = '';  // empty: no SMTP login
+    public string $password = '';  // already decrypted by SendMail()
+    public string $encryption = 'tls'; // 'tls' (STARTTLS), 'ssl' (SMTPS) or '' (none)
     public string $sendmail = '';
 
     private string $boundary = '';
@@ -37,6 +44,12 @@ class Mailer
 
     public function Send(): bool
     {
+        // PHPMailer builds its own message
+        if( $this->mailer === MT_SMTP )
+        {
+            return $this->SendSmtp();
+        }
+
         $this->SetMessageType();
         $body = $this->GenerateBody();
         $headers = $this->GenerateHeaders();
@@ -46,10 +59,6 @@ class Mailer
         {
             case MT_PHP:
                 $result = @mail($this->to, $this->subject, $body, $headers);
-                break;
-
-            case MT_SMTP:
-                $result = $this->SendSmtp($body, $headers);
                 break;
 
             case MT_SENDMAIL:
@@ -76,53 +85,76 @@ class Mailer
         return TRUE;
     }
 
-    function SendSmtp(&$body, &$headers)
+    private function SendSmtp(): bool
     {
-        $crlf = "\r\n";
+        require_once(__DIR__ . '/phpmailer/Exception.php');
+        require_once(__DIR__ . '/phpmailer/PHPMailer.php');
+        require_once(__DIR__ . '/phpmailer/SMTP.php');
 
+        // The host field may also hold host:port
         $host = $this->host;
-        $port = 25;
+        $port = $this->port;
         if( preg_match('~^(.+):(\d{1,5})$~', $host, $m) )
         {
             $host = $m[1];
             $port = (int)$m[2];
         }
 
-        if( ($socket = @fsockopen($host, $port, $errno, $errstr, 10)) !== FALSE )
+        $mail = new PHPMailer(TRUE);
+
+        try
         {
-            stream_set_timeout($socket, 30);
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "HELO localhost$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "RSET$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "MAIL FROM: <{$this->from}>$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "RCPT TO: <{$this->to}>$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "DATA$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "$headers$crlf$crlf$body$crlf.$crlf");
-            $this->SmtpGetLines($socket);
-            fwrite($socket, "QUIT$crlf");
-            $this->SmtpGetLines($socket);
-            fclose($socket);
+            $mail->isSMTP();
+            $mail->Host = $host;
+            $mail->Port = $port;
+            $mail->Timeout = 30;
+
+            if( $this->username !== '' )
+            {
+                $mail->SMTPAuth = TRUE;
+                $mail->Username = $this->username;
+                $mail->Password = $this->password;
+            }
+
+            if( $this->encryption === 'ssl' )
+            {
+                $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+            }
+            else if( $this->encryption === 'tls' )
+            {
+                $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            }
+            else
+            {
+                $mail->SMTPSecure = '';
+                $mail->SMTPAutoTLS = FALSE;
+            }
+
+            $mail->setFrom($this->from, str_replace(array("\r", "\n"), ' ', $this->from_name));
+            $mail->addAddress($this->to);
+            $mail->Subject = str_replace(array("\r", "\n"), ' ', $this->subject);
+            $mail->CharSet = PHPMailer::CHARSET_UTF8;
+
+            if( !IsEmptyString($this->html_body) )
+            {
+                $mail->isHTML(TRUE);
+                $mail->Body = $this->html_body;
+                $mail->AltBody = $this->text_body;
+            }
+            else
+            {
+                $mail->isHTML(FALSE);
+                $mail->Body = $this->text_body;
+            }
+
+            return $mail->send();
         }
-        else
+        catch( PHPMailerException $e )
         {
+            // The message never holds the password
+            error_log('ToplistX SMTP error: ' . $e->getMessage());
             return FALSE;
         }
-    }
-
-    function SmtpGetLines(&$socket)
-    {
-        $data = "";
-        while($str = fgets($socket,515))
-        {
-            $data .= $str;
-            if(substr($str,3,1) == " ") { break; }
-        }
-        return $data;
     }
 
     function GenerateBody()
@@ -175,8 +207,6 @@ class Mailer
 
         switch($this->mailer)
         {
-            case MT_SMTP:
-                $newline = "\r\n";
             case MT_SENDMAIL:
             {
                 array_unshift($this->headers, "Subject: {$this->subject}");

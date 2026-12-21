@@ -48,6 +48,23 @@ $(function()
                                              }
                                          });
 
+      function updateMailFields()
+      {
+          var type = $('#email_type').val();
+
+          if( type == '<?PHP echo MT_SMTP; ?>' )
+              $('.smtp_field').show();
+          else
+              $('.smtp_field').hide();
+
+          if( type == '<?PHP echo MT_PHP; ?>' )
+              $('#mailer_field').hide();
+          else
+              $('#mailer_field').show();
+      }
+      $('#email_type').bind('change', updateMailFields);
+      updateMailFields();
+
       $('#form').bind('submit', function()
                                 {
                                     $('input[@type=checkbox]').each(function()
@@ -257,7 +274,7 @@ function binb2hex(binarray)
 
         <div class="fieldgroup">
             <label for="email_type">E-mail Sender:</label>
-            <select name="email_type">
+            <select name="email_type" id="email_type">
               <?php
               $email_types = array(MT_PHP => 'PHP mail() function',
                                    MT_SENDMAIL => 'Sendmail',
@@ -265,7 +282,42 @@ function binb2hex(binarray)
               echo OptionTags($email_types, $C['email_type']);
               ?>
             </select>
+        </div>
+
+        <div class="fieldgroup" id="mailer_field">
+            <label for="mailer">Sendmail / SMTP Host:</label>
             <input type="text" name="mailer" id="mailer" size="40" value="<?PHP echo htmlspecialchars((string)$C['mailer'], ENT_QUOTES); ?>" />
+            <span style="font-size: 8pt;">Sendmail: full path, such as /usr/sbin/sendmail. SMTP: hostname, such as smtp.example.com</span>
+        </div>
+
+        <div class="fieldgroup smtp_field">
+            <label for="smtp_port">SMTP Port:</label>
+            <input type="text" name="smtp_port" id="smtp_port" size="6" value="<?PHP echo htmlspecialchars((string)$C['smtp_port'], ENT_QUOTES); ?>" />
+            <span style="font-size: 8pt;">587 for STARTTLS, 465 for SSL/TLS, 25 for none</span>
+        </div>
+
+        <div class="fieldgroup smtp_field">
+            <label for="smtp_encryption">SMTP Encryption:</label>
+            <select name="smtp_encryption" id="smtp_encryption">
+              <?php
+              $encryption_types = array('tls' => 'STARTTLS (port 587)',
+                                        'ssl' => 'SSL/TLS (port 465)',
+                                        '' => 'None');
+              echo OptionTags($encryption_types, (string)$C['smtp_encryption']);
+              ?>
+            </select>
+        </div>
+
+        <div class="fieldgroup smtp_field">
+            <label for="smtp_username">SMTP Username:</label>
+            <input type="text" name="smtp_username" id="smtp_username" size="40" value="<?PHP echo htmlspecialchars((string)$C['smtp_username'], ENT_QUOTES); ?>" autocomplete="off" />
+            <span style="font-size: 8pt;">Leave empty if the server needs no login</span>
+        </div>
+
+        <div class="fieldgroup smtp_field">
+            <label for="smtp_password">SMTP Password:</label>
+            <input type="password" name="smtp_password" id="smtp_password" size="40" value="" autocomplete="new-password"
+                   placeholder="<?PHP echo $C['smtp_password'] === '' ? 'Not set' : 'Saved; leave empty to keep it'; ?>" />
         </div>
 
         <div class="fieldgroup">

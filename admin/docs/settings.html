@@ -57,9 +57,17 @@ option.
 <b>Sendmail</b> - ToplistX will use sendmail on your server to send e-mail messages.  This will require that PHP is not running
 in safe mode and the popen() function is not disabled.  You will need to enter the full path to sendmail in the text input box
 after the drop down selection field.<br />
-<b>SMTP Server</b> - ToplistX will use a SMTP server to send e-mail messages.  This will require that the SMTP server has authorized your
-server to send e-mail messages through it.  You will need to enter the hostname of the SMTP server in the input box after the drop
-down selection field.
+<b>SMTP Server</b> - ToplistX will send e-mail messages through an SMTP server, such as your mail provider's.  Enter the
+hostname of the SMTP server in the Sendmail / SMTP Host field, then fill in these fields, which only show when SMTP Server is selected:
+<ul>
+<li><b>SMTP Port</b> - usually 587 for STARTTLS, 465 for SSL/TLS, or 25 for a server that needs neither</li>
+<li><b>SMTP Encryption</b> - STARTTLS, SSL/TLS or None; use the one your mail provider gives</li>
+<li><b>SMTP Username</b> - the login for the SMTP server; leave it empty if the server needs no login</li>
+<li><b>SMTP Password</b> - the password for that login.  It is saved encrypted and is never shown again; leave the field
+empty to keep the saved password.  The encryption key is in the data directory (data/.smtp_key): if that file is lost,
+enter the password again</li>
+</ul>
+If messages are not delivered, the reason given by the SMTP server is written to ToplistX's PHP error log.
 </ul>
 
 <br />
