@@ -787,7 +787,7 @@ function SendMail($to, $template, &$t, $is_file = TRUE)
             $m->port = (int)($C['smtp_port'] ?? 587);
             $m->encryption = (string)($C['smtp_encryption'] ?? 'tls');
             $m->username = (string)($C['smtp_username'] ?? '');
-            $m->password = SmtpDecrypt((string)($C['smtp_password'] ?? ''));
+            $m->password = SmtpPassword($C['smtp_password'] ?? '');
             break;
     }
 
@@ -883,6 +883,14 @@ function SmtpDecrypt($stored)
     $plain = openssl_decrypt(substr($data, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($data, 0, 12), substr($data, 12, 16));
 
     return $plain === FALSE ? '' : $plain;
+}
+
+// The password to log in with: a stored value from before encryption is plain text
+function SmtpPassword($stored)
+{
+    $stored = (string)$stored;
+
+    return strpos($stored, 'gcm:') === 0 ? SmtpDecrypt($stored) : $stored;
 }
 
 function IsEmptyString(&$string)

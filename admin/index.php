@@ -2727,6 +2727,13 @@ function tlxGeneralSettingsSave()
     }
 
     $_REQUEST['smtp_password'] = (string)$C['smtp_password'];
+
+    // Kept: a value saved before encryption is encrypted now
+    if( $smtp_password === '' && $_REQUEST['smtp_password'] !== '' && strpos($_REQUEST['smtp_password'], 'gcm:') !== 0 )
+    {
+        $smtp_password = $_REQUEST['smtp_password'];
+    }
+
     if( $smtp_password !== '' )
     {
         if( ($_REQUEST['smtp_password'] = SmtpEncrypt($smtp_password)) === FALSE )
