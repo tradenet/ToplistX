@@ -263,6 +263,7 @@ This account is linked to your LinkX account, so you log in there.
 </div>
 
 <input type="hidden" name="r" value="doedit">
+<input type="hidden" name="login_token" value="{$login_token|htmlspecialchars}">
 </form>
 
 

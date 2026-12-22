@@ -70,7 +70,8 @@ $t->assign('login_token', LoginFormToken());
 // Actions that change an account take their fields from a POST only: a link from
 // another site (which still carries the SameSite=Lax cookie) must not change one
 $post_only = array('accountadd' => 'tlxShAccountAdd',
-                   'accountupdate' => 'tlxShAccountEdit');
+                   'accountupdate' => 'tlxShAccountEdit',
+                   'doedit' => 'tlxShAccountEdit');
 
 if( !is_string($_REQUEST['r']) ) $_REQUEST['r'] = '';
 
@@ -218,6 +219,13 @@ function tlxAccountEdit()
     {
         $t->display('accounts-locked.tpl');
         return;
+    }
+
+    // The edit form carries the login form's token, so a page on another site
+    // cannot submit it with the member's cookie
+    if( !LoginFormTokenValid() )
+    {
+        return tlxShAccountEdit(array($L['EDIT_FORM_EXPIRED'] ?? 'The form has expired; please make your changes again'));
     }
 
     // Initialize form fields

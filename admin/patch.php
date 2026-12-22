@@ -38,6 +38,18 @@ if( php_sapi_name() != 'cli' )
     }
 
     VerifyAdministrator();
+
+    // Changes run only from the confirmation form, with the CSRF token
+    if( ($_SERVER['REQUEST_METHOD'] ?? '') != 'POST' || !CsrfValid('tlxPatch') )
+    {
+        header('Cache-Control: no-store');
+        echo "<!DOCTYPE html>\n<html><head><title>ToplistX database update</title></head><body style=\"font-family: Tahoma, sans-serif; font-size: 10pt;\">\n" .
+             "<p>This updates the ToplistX database to match the installed version. It is safe to run more than once.</p>\n" .
+             "<form method=\"POST\" action=\"patch.php\">\n" .
+             "<input type=\"hidden\" name=\"csrf_token\" value=\"" . htmlspecialchars(CsrfToken()) . "\" />\n" .
+             "<button type=\"submit\">Update database</button>\n</form>\n</body></html>\n";
+        exit;
+    }
 }
 
 // Check consistency of last_updates
