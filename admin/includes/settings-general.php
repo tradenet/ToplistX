@@ -320,6 +320,14 @@ function binb2hex(binarray)
                    placeholder="<?PHP echo $C['smtp_password'] === '' ? 'Not set' : 'Saved; leave empty to keep it'; ?>" />
         </div>
 
+        <?PHP if( $C['smtp_password'] !== '' ): ?>
+        <div class="fieldgroup smtp_field">
+            <label class="lesspad"></label>
+            <label for="smtp_password_remove" class="cblabel inline"><?php echo CheckBox('smtp_password_remove', 'checkbox', 1, 0); ?>
+            Remove the saved password</label>
+        </div>
+        <?PHP endif; ?>
+
         <div class="fieldgroup">
             <label for="date_format">Date Format:</label>
             <input type="text" name="date_format" id="date_format" size="20" value="<?PHP echo $C['date_format']; ?>" />

@@ -2681,7 +2681,8 @@ function tlxGeneralSettingsSave()
     $_REQUEST['smtp_encryption'] = (string)($_REQUEST['smtp_encryption'] ?? 'tls');
     $_REQUEST['smtp_username'] = trim((string)($_REQUEST['smtp_username'] ?? ''));
     $smtp_password = (string)($_REQUEST['smtp_password'] ?? '');
-    unset($_REQUEST['smtp_password']);
+    $smtp_password_remove = !empty($_REQUEST['smtp_password_remove']);
+    unset($_REQUEST['smtp_password'], $_REQUEST['smtp_password_remove']);
     if( !preg_match('~^[0-9]{1,5}$~', $_REQUEST['smtp_port']) || $_REQUEST['smtp_port'] < 1 || $_REQUEST['smtp_port'] > 65535 )
     {
         $v->SetError('The SMTP port must be a number from 1 to 65535');
@@ -2727,6 +2728,13 @@ function tlxGeneralSettingsSave()
     }
 
     $_REQUEST['smtp_password'] = (string)$C['smtp_password'];
+
+    // Removed: nothing is saved, whatever the password field held
+    if( $smtp_password_remove )
+    {
+        $_REQUEST['smtp_password'] = '';
+        $smtp_password = '';
+    }
 
     // Kept: a value saved before encryption is encrypted now
     if( $smtp_password === '' && $_REQUEST['smtp_password'] !== '' && strpos($_REQUEST['smtp_password'], 'gcm:') !== 0 )
