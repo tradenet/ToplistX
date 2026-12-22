@@ -414,9 +414,10 @@ function BuildPage($page)
     $t->assign_by_ref('page_category', $page_category);
     $t->assign('total_accounts', $GLOBALS['_total_accounts']);
 
-    // Use $_SERVER['DOCUMENT_ROOT'] if available, otherwise fall back to configured document_root
-    $doc_root = !empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : 
-                (!empty($C['document_root']) ? $C['document_root'] : $GLOBALS['BASE_DIR']);
+    // The Document Root setting first: cron's --rebuild has no $_SERVER['DOCUMENT_ROOT'], and the
+    // web server's can differ from the setting (ToplistX in a folder), so a page must not depend on it
+    $doc_root = !empty($C['document_root']) ? $C['document_root'] :
+                (!empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : $GLOBALS['BASE_DIR']);
     
     $file_path = "{$doc_root}/{$page['filename']}";
     

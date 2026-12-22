@@ -821,9 +821,9 @@ function tlxPageAddBulk()
     // Normalize and resolve the path - base_url should be relative to web server document root
     $base_url_path = trim($_REQUEST['base_url'], '/');
     
-    // Use $_SERVER['DOCUMENT_ROOT'] as the base, or fall back to configured document_root, or BASE_DIR
-    $doc_root = !empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : 
-                (!empty($C['document_root']) ? $C['document_root'] : $GLOBALS['BASE_DIR']);
+    // The Document Root setting first, as BuildPage and the single page forms use it
+    $doc_root = !empty($C['document_root']) ? $C['document_root'] :
+                (!empty($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : $GLOBALS['BASE_DIR']);
     
     $base_dir = $doc_root;
     
