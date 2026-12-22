@@ -394,6 +394,14 @@ function RebuildPages($callback = null)
 
     StoreValue('last_rebuild', TIME_NOW);
 
+    // The sitemap for search engines (includes/sitemap.php); never stops a rebuild
+    require_once("{$GLOBALS['BASE_DIR']}/includes/sitemap.php");
+    $error = SitemapWrite();
+    if( $error !== null )
+    {
+        error_log("ToplistX: sitemap: $error");
+    }
+
     flock($fd, LOCK_UN);
     fclose($fd);
     @chmod("{$GLOBALS['BASE_DIR']}/data/_build_lock", 0660);
