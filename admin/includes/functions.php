@@ -591,8 +591,8 @@ function GetServerCapabilities()
             }
             
             // Check for mysql executables
-            $server['mysql'] = LocateExecutable('mysql', null, null, $open_basedir);
-            $server['mysqldump'] = LocateExecutable('mysqldump', null, null, $open_basedir);
+            $server['mysql'] = LocateExecutable('mariadb', null, null, $open_basedir) ?: LocateExecutable('mysql', null, null, $open_basedir);
+            $server['mysqldump'] = LocateExecutable('mariadb-dump', null, null, $open_basedir) ?: LocateExecutable('mysqldump', null, null, $open_basedir);
             
             // Check for imagemagick executables
             $server['convert'] = LocateExecutable('convert', null, null, $open_basedir);
