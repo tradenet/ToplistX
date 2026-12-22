@@ -569,14 +569,17 @@ function PopulateAccountInfo(&$account, &$stats)
     $account['timestamp_activated'] = strtotime($account['date_activated']);
     $account['average_rating'] = sprintf('%0.2f', ($account['ratings'] > 0 ? $account['ratings_total']/$account['ratings'] : 0));
     $account['comments'] = $DB->Count('SELECT COUNT(*) FROM `tlx_account_comments` WHERE `status`=? AND `username`=?', array('approved', $account['username']));
-    $account['category'] = $GLOBALS['CATEGORY_CACHE'][$account['category_id']]['name'];
-    $account['category_url'] = $GLOBALS['CATEGORY_CACHE'][$account['category_id']]['page_url'];
+    // An account may have no category (added in the control panel without one)
+    $category = $GLOBALS['CATEGORY_CACHE'][$account['category_id'] ?? ''] ?? array();
+    $account['category'] = $category['name'] ?? '';
+    $account['category_url'] = $category['page_url'] ?? '';
 
     $account['icons'] = array();
     $icons =& $DB->FetchAll('SELECT * FROM `tlx_account_icons` WHERE `username`=?', array($account['username']));
     foreach( $icons as $icon )
     {
-        $account['icons'][] = $GLOBALS['ICON_CACHE'][$icon['icon_id']]['icon_html'];
+        if( isset($GLOBALS['ICON_CACHE'][$icon['icon_id']]) )   // an icon deleted since
+            $account['icons'][] = $GLOBALS['ICON_CACHE'][$icon['icon_id']]['icon_html'];
     }
 
     if( !empty($stats) )
