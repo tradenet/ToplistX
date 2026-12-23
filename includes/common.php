@@ -617,13 +617,13 @@ function PopulateAccountInfo(&$account, &$stats)
 
                 if( stristr($period, 'hour') )
                 {
-                    $account[$stat] = $DB->Count('SELECT ' .
+                    $account[$stat] = $DB->Value('SELECT ' .
                                                  ($amount == 24 ? "`$field".'_total`' : SorterLastHours($field.'_%%', $amount)) .
                                                  ' AS `stat` FROM `tlx_account_hourly_stats` WHERE `username`=?', array($account['username']));
                 }
                 else if( stristr($period, 'day') )
                 {
-                    $account[$stat] = $DB->Count('SELECT ' .
+                    $account[$stat] = $DB->Value('SELECT ' .
                                                  ($amount >= 365 ? "SUM(`$field`)" : "SUM(IF(`date_stats` >= DATE_ADD('".MYSQL_CURDATE."', INTERVAL -$amount DAY), `$field`, 0))") .
                                                  ' AS `stat` FROM `tlx_account_daily_stats` WHERE `username`=?', array($account['username']));
                 }

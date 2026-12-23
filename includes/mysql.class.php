@@ -92,6 +92,17 @@ class DB
         return $row;
     }
 
+    // The first column of the first row as a whole number (0 when there is no row): for a
+    // single value such as a SUM, a stats column or an id. Count() is only for SELECT COUNT.
+    public function Value(string $query, array $binds = []): int
+    {
+        $stmt = $this->ExecuteQuery($query, $binds);
+        $result = $stmt->get_result();
+        $row = $result->fetch_row();
+        $stmt->close();
+        return (int)($row[0] ?? 0);
+    }
+
     public function Count(string $query, array $binds = []): int
     {
         // Debug: Log queries that look suspicious

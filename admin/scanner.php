@@ -124,7 +124,7 @@ while( $account = $DB->NextRow($result) )
     $current_account++;
     
     // Exit if stopped (pid set to 0)
-    $pid = $DB->Count('SELECT `pid` FROM `tlx_scanner_configs` WHERE `config_id`=?', array($config_id));
+    $pid = $DB->Value('SELECT `pid` FROM `tlx_scanner_configs` WHERE `config_id`=?', array($config_id));
     if( $pid == 0 )
     {
         break;
