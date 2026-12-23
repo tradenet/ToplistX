@@ -15,7 +15,7 @@
     ?>
   </td>
   <td>
-    <?php echo StringChopTooltip($item[$_REQUEST['order']], 20); ?>
+    <?php echo StringChopTooltip((string)($item[$_REQUEST['order'] ?? ''] ?? ''), 20); ?>
   </td>
   <td style="text-align: right;" class="last">
     <a href="index.php?r=tlxShAccountSearch&category_id=<?php echo urlencode($item['category_id']); ?>" class="function">
