@@ -27,7 +27,9 @@ require_once('includes/mysql.class.php');
 require_once('includes/common.php');
 
 // Set safe defaults for common request keys to avoid undefined index notices (PHP 8.2)
-$_REQUEST['id'] = $_REQUEST['id'] ?? '';
+// The account to send to (toplist mode): ?id=USERNAME; missing or not a string means none, so the
+// surfer goes to the alternate out URL like for an unknown account
+$_REQUEST['id'] = isset($_GET['id']) && is_string($_GET['id']) ? $_GET['id'] : '';
 
 $send_to = $C['alternate_out_url'];
 
@@ -150,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     else
     {
         // Get the account
-        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', [$_GET['id']]);
+        $account = $DB->Row('SELECT * FROM `tlx_accounts` WHERE `username`=?', [$_REQUEST['id']]);
     }
 
     $long_ip = sprintf('%u', ip2long($_SERVER['REMOTE_ADDR']));

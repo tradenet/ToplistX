@@ -2367,7 +2367,13 @@ class SelectBuilder
         }
         else
         {
-            $field = $this->ProcessFieldName($field);
+            $field = $this->ProcessFieldName((string)$field);
+
+            // No field (an empty or made-up sort name): no order, rather than "ORDER BY  ASC"
+            if( $field['placeholders'] === '' )
+            {
+                return;
+            }
 
             if( $direction != 'ASC' && $direction != 'DESC' )
             {
