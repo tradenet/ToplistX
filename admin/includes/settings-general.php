@@ -635,6 +635,21 @@ function binb2hex(binarray)
       </fieldset>
 
       <fieldset>
+        <legend>Advertisement</legend>
+
+        <div class="fieldgroup">
+            <label for="footer_ad">Footer Ad HTML:</label>
+            <textarea name="footer_ad" id="footer_ad" rows="6" cols="90" wrap="off"><?PHP echo $C['footer_ad'] ?? ''; ?></textarea>
+        </div>
+
+        <div class="fieldgroup">
+            <label class="lesspad"></label>
+            Shown above the footer of every public page, for example a Revive Adserver tag. Leave it empty for no ad.
+            The ranking pages show a change after the next rebuild (Ranking Pages &rsaquo; Rebuild Pages).
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>Confirmation Message Settings</legend>
 
         <div class="fieldgroup">

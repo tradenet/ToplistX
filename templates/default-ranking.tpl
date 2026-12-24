@@ -275,6 +275,9 @@ Last update: {date value=now format='F j, Y, g:i a'}<br />
 <a href="{$config.install_url}/accounts.php">Create an account</a> &middot; <a href="{$config.install_url}/accounts.php?r=login">Manage your account</a>
 </div>
 
+{* Ad spot: General Settings > Footer Ad HTML; nothing when that is empty *}
+<div id="footer-ad" align="center" style="margin-top: 12px;">{if !empty($config.footer_ad)}{$config.footer_ad}{/if}</div>
+
 </div>
 
 <div id="footer">

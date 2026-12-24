@@ -54,7 +54,8 @@ The public pages look like the main site (LinkX): its colours, logo and tabs, wi
 
 - The tabs to the other sections (`/new`, `/tgp/`, `/blog/` and so on) start at the top of the domain. They work when ToplistX is in a folder of the main site, such as `homoonline.com/toplist/`, and not when it has a host name of its own, as on the test server.
 - `search.php` does not load `includes/common.php`. Do not use `{date}`, `tdate` or other things from that file in the `global-*.tpl` templates: the search page stops with an error 500. The footer's year shows a way that works.
-- The place for an advertisement is a comment in the ranking template, between ranks 5 and 6.
+- **Ad spot:** General Settings › Footer Ad HTML (for example a Revive Adserver tag) is printed as entered, just above the footer of every public page. The ranking pages show a change after the next rebuild: hourly, or Ranking Pages › Rebuild Pages. A ranking page with its own template needs the `footer-ad` line from `default-ranking.tpl`.
+- The ranking template also has a comment that marks a place for an ad between ranks 5 and 6.
 - The number of sites is shown only when there is at least one.
 
 ## Upgrading: Security Phase 1

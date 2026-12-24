@@ -1,3 +1,5 @@
+{* Ad spot: General Settings > Footer Ad HTML; nothing when that is empty *}
+<div id="footer-ad" align="center" style="margin-top: 12px;">{if !empty($config.footer_ad)}{$config.footer_ad}{/if}</div>
 </div>
 
 </div>
