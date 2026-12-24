@@ -49,5 +49,7 @@
 <div id="content">
 
 <div id="breadcrumbs"><a href="/">Home</a> &rsaquo; <a href="{$config.install_url}/">Toplist</a>{if $page_title} &rsaquo; {$page_title|htmlspecialchars}{/if}</div>
+{* Ad spot: General Settings > Header Ad HTML; nothing when that is empty *}
+{if !empty($config.header_ad)}<div id="header-ad" align="center" style="margin: 12px 0;">{$config.header_ad}</div>{/if}
 
 <br />

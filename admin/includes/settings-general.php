@@ -635,7 +635,17 @@ function binb2hex(binarray)
       </fieldset>
 
       <fieldset>
-        <legend>Advertisement</legend>
+        <legend>Advertisements</legend>
+
+        <div class="fieldgroup">
+            <label for="header_ad">Header Ad HTML:</label>
+            <textarea name="header_ad" id="header_ad" rows="6" cols="90" wrap="off"><?PHP echo $C['header_ad'] ?? ''; ?></textarea>
+        </div>
+
+        <div class="fieldgroup">
+            <label for="middle_ad">Middle Ad HTML:</label>
+            <textarea name="middle_ad" id="middle_ad" rows="6" cols="90" wrap="off"><?PHP echo $C['middle_ad'] ?? ''; ?></textarea>
+        </div>
 
         <div class="fieldgroup">
             <label for="footer_ad">Footer Ad HTML:</label>
@@ -644,7 +654,8 @@ function binb2hex(binarray)
 
         <div class="fieldgroup">
             <label class="lesspad"></label>
-            Shown above the footer of every public page, for example a Revive Adserver tag. Leave it empty for no ad.
+            For example a Revive Adserver tag; leave a box empty for no ad. Header: under the breadcrumbs of every public page.
+            Middle: the ranking pages, between ranks 5 and 6. Footer: above the footer of every public page.
             The ranking pages show a change after the next rebuild (Ranking Pages &rsaquo; Rebuild Pages).
         </div>
       </fieldset>

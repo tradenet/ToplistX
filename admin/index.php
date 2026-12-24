@@ -2696,8 +2696,11 @@ function tlxGeneralSettingsSave()
         $v->SetError('The SMTP username and password must not contain control characters');
     }
 
-    // HTML the administrator enters, printed as it is above the footer
-    $_REQUEST['footer_ad'] = trim((string)($_REQUEST['footer_ad'] ?? ''));
+    // The ad spots: HTML the administrator enters, printed as it is
+    foreach( array('header_ad', 'middle_ad', 'footer_ad') as $name )
+    {
+        $_REQUEST[$name] = trim((string)($_REQUEST[$name] ?? ''));
+    }
 
     // Turnstile: an empty secret field keeps the saved key; a ticked form needs both keys
     $_REQUEST['turnstile_site_key'] = trim((string)($_REQUEST['turnstile_site_key'] ?? ''));

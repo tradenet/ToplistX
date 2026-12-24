@@ -43,6 +43,9 @@
 
 <div id="breadcrumbs"><a href="/">Home</a> &rsaquo; {if $page_category.name}<a href="{$config.install_url}/">Toplist</a> &rsaquo; {$page_category.name|htmlspecialchars}{else}Toplist{/if}</div>
 
+{* Ad spot: General Settings > Header Ad HTML; nothing when that is empty *}
+{if !empty($config.header_ad)}<div id="header-ad" align="center" style="margin: 12px 0;">{$config.header_ad}</div>{/if}
+
 {* Category menu: one ranking page per core category (NetPanel's category-pages.php), by its folder *}
 <div id="category-menu">
 <a href="{$config.install_url}/"{if !$page_category.name} class="on"{/if}>All</a>
@@ -179,7 +182,8 @@ order=unique_in_last_24_hours DESC}
 </table>
 </div>
 
-{* A place for an advertisement: put its HTML here *}
+{* Ad spot: General Settings > Middle Ad HTML; nothing when that is empty *}
+{if !empty($config.middle_ad)}<div id="middle-ad" align="center" style="margin: 12px 0;">{$config.middle_ad}</div>{/if}
 <br />
 
 <table cellspacing="0" cellpadding="0" width="100%" class="table-header">
