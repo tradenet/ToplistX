@@ -32,6 +32,31 @@ This repository now includes comprehensive fixes for PHP 8.2's stricter undefine
 
 All changes use null-coalescing operator (`??`) to provide sensible defaults, ensuring zero undefined index notices in PHP 8.2 strict mode.
 
+## The look of the public pages
+
+The public pages look like the main site (LinkX): its colours, logo and tabs, with breadcrumbs and category buttons.
+
+| File | What it is |
+|------|------------|
+| `templates/style.css` | Colours and layout of every public page |
+| `templates/global-tabs.tpl` | Logo and tabs, shared by all pages |
+| `templates/global-header.tpl`, `global-footer.tpl` | Top and bottom of the sign-up, login and search pages; the header includes the tabs file |
+| `templates/default-ranking.tpl` | Starting template for ranking pages. Each ranking page keeps its own copy in the database |
+| `images/homoonline-logo.png` | The logo, a copy of LinkX's |
+
+**After a change:**
+
+- **Tabs:** save `global-tabs.tpl` in Templates › Script Pages, which recompiles the script pages. Then use Ranking Pages › Recompile Page Templates, and Ranking Pages › Rebuild Pages.
+- **A ranking page's layout:** Ranking Pages › Edit Templates, then Rebuild Pages. Changing `default-ranking.tpl` does not change pages that exist.
+- **Colours:** after editing `style.css`, raise the number in `style.css?v=2` in the templates, or visitors keep the old file from their browser's cache.
+
+**Good to know:**
+
+- The tabs to the other sections (`/new`, `/tgp/`, `/blog/` and so on) start at the top of the domain. They work when ToplistX is in a folder of the main site, such as `homoonline.com/toplist/`, and not when it has a host name of its own, as on the test server.
+- `search.php` does not load `includes/common.php`. Do not use `{date}`, `tdate` or other things from that file in the `global-*.tpl` templates: the search page stops with an error 500. The footer's year shows a way that works.
+- The place for an advertisement is a comment in the ranking template, between ranks 5 and 6.
+- The number of sites is shown only when there is at least one.
+
 ## Upgrading: Security Phase 1
 
 See `SECURITY-PLAN.md` for the full list. Things to know when you update a live site:
