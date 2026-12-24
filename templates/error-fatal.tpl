@@ -2,7 +2,7 @@
 <html>
 <head>
   <title>Error</title>
-  <link rel="stylesheet" href="{$config.install_url}/templates/style.css" type="text/css" />
+  <link rel="stylesheet" href="{$config.install_url}/templates/style.css?v=2" type="text/css" />
 </head>
 <body>
 

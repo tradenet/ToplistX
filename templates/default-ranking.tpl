@@ -2,9 +2,9 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
-  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css" />
+  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css?v=2" />
   <script type="text/javascript" src="{$config.install_url}/includes/jquery.js"></script>
-  <title>Top Sites List</title>
+  <title>{if $page_category.name}{$page_category.name|htmlspecialchars} - {/if}Toplist - Homoonline</title>
   <script language="JavaScript" type="text/javascript">
   var install_url = '{$config.install_url}';
   {literal}
@@ -17,19 +17,13 @@
   </script>
   {* Adults-only warning and RTA label: suite-ui/README.md in the NetPanel repo *}
   <meta name="rating" content="RTA-5042-1996-1400-1577-RTA" />
-  <script type="text/javascript" src="{$config.install_url}/includes/age-gate.js"></script>
+  <script type="text/javascript" charset="utf-8" src="{$config.install_url}/includes/age-gate.js"></script>
 </head>
 <body>
 
-<div id="background">
-<div id="content">
+{include filename="global-tabs.tpl"}
 
-<table id="logo" width="100%">
-<tr>
-<td>
-<img src="{$config.install_url}/images/logo.png" border="0" width="191" height="70" alt="Topsites" />
-</td>
-<td valign="bottom">
+<div id="search-bar">
 <form action="{$config.install_url}/search.php" method="post">
 <input type="text" name="s" size="30" value="" />
 {categories var=$categories}
@@ -41,15 +35,23 @@
 {/foreach}
 </select>
 {/if}
-<input type="image" src="{$config.install_url}/images/search-button.png" style="position: relative; top: 7px; margin: 0; padding: 0;" />
+<input type="submit" value="Search" class="button" />
 </form>
-</td>
-<td valign="bottom" align="center">
-<a href="{$config.install_url}/accounts.php"><img src="{$config.install_url}/images/add-button.png" border="0" alt="Add Your Site" style="display: block; margin-bottom: 8px;" /></a>
-<a href="{$config.install_url}/accounts.php?r=login"><img src="{$config.install_url}/images/login-button.png" border="0" alt="Login" /></a>
-</td>
-</tr>
-</table>
+</div>
+
+<div id="content">
+
+<div id="breadcrumbs"><a href="/">Home</a> &rsaquo; {if $page_category.name}<a href="{$config.install_url}/">Toplist</a> &rsaquo; {$page_category.name|htmlspecialchars}{else}Toplist{/if}</div>
+
+{* Category menu: one ranking page per core category (NetPanel's category-pages.php), by its folder *}
+<div id="category-menu">
+<a href="{$config.install_url}/"{if !$page_category.name} class="on"{/if}>All</a>
+{foreach var=$category from=$categories}
+{if $category.filename}
+<a href="/{$category.filename|dirname|htmlspecialchars}/"{if $page_category.name == $category.name} class="on"{/if}>{$category.name|htmlspecialchars}</a>
+{/if}
+{/foreach}
+</div>
 
 <br />
 
@@ -177,9 +179,8 @@ order=unique_in_last_24_hours DESC}
 </table>
 </div>
 
-<div style="margin-top: 15px; margin-bottom: 15px; text-align: center; font: bold  1.25em verdana">
-ADVERTISEMENT HERE!!
-</div>
+{* A place for an advertisement: put its HTML here *}
+<br />
 
 <table cellspacing="0" cellpadding="0" width="100%" class="table-header">
 <tr>
@@ -266,22 +267,19 @@ order=unique_in_last_24_hours DESC}
 </table>
 </div>
 
-<div style="text-align: center; margin-top: 20px">
-{$total_accounts|tnumber_format} Site{if $total_accounts != 1}s{/if} In Our Database<br />
-Last Update: {date value=now format='m-d-Y h:ia'}
-
-<br />
-<br />
-
-<a href="{$config.install_url}/accounts.php">Create Account</a> | <a href="{$config.install_url}/accounts.php?r=login">Maintain Account</a>
-
-<br />
-<br />
-
-%%Powered_By%%
+<div id="page-info">
+{if $total_accounts > 0}
+{$total_accounts|tnumber_format} site{if $total_accounts != 1}s{/if} in our toplist &middot;
+{/if}
+Last update: {date value=now format='F j, Y, g:i a'}<br />
+<a href="{$config.install_url}/accounts.php">Create an account</a> &middot; <a href="{$config.install_url}/accounts.php?r=login">Manage your account</a>
 </div>
 
 </div>
+
+<div id="footer">
+{assign var=$year value="Y"}
+&copy; {$year|date::$t_timestamp} {$config.domain|htmlspecialchars} &middot; <a href="/privacy.html">Terms &amp; Privacy</a>
 </div>
 
 </body>

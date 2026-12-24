@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
-  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css" />
+  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css?v=2" />
   <title>Toplist - Error</title>
   <style type="text/css">
   html {
@@ -10,7 +10,7 @@
   }
   
   body {
-    background-color: #efefe6;
+    background-color: #ffffff;
     margin-top: 10px;
   }
   </style>

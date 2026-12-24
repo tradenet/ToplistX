@@ -4,7 +4,7 @@
   <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
   <script type="text/javascript" src="{$config.install_url}/includes/jquery.js"></script>
   <script type="text/javascript" src="{$config.install_url}/includes/interface.js"></script>
-  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css" />
+  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css?v=2" />
   <title>Toplist - Comment on a Site</title>
   <style type="text/css">
   html {
@@ -12,7 +12,7 @@
   }
   
   body {
-    background-color: #efefe6;
+    background-color: #ffffff;
     margin-top: 10px;
   }
   </style>

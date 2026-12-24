@@ -4,7 +4,7 @@
   <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
   <script type="text/javascript" src="{$config.install_url}/includes/jquery.js"></script>
   <script type="text/javascript" src="{$config.install_url}/includes/interface.js"></script>
-  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css" />
+  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css?v=2" />
   <title>Toplist - Site Comments</title>
   <style type="text/css">
   html {
@@ -12,13 +12,13 @@
   }
   
   body {
-    background-color: #efefe6;
+    background-color: #ffffff;
     margin-top: 10px;
   }
   </style>
   {* Adults-only warning and RTA label: suite-ui/README.md in the NetPanel repo *}
   <meta name="rating" content="RTA-5042-1996-1400-1577-RTA" />
-  <script type="text/javascript" src="{$config.install_url}/includes/age-gate.js"></script>
+  <script type="text/javascript" charset="utf-8" src="{$config.install_url}/includes/age-gate.js"></script>
 </head>
 <body>
 

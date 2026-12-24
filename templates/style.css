@@ -1,96 +1,190 @@
+/* The main site's look (LinkX templates/style.css): white page, blue links and tabs, grey bars */
 html {
   height: 100%;
 }
 
 body {
-  color: #4d4d4d;
-  background: #DCDCB7;
-  margin-top: 0;
-  margin-bottom: 0;
-  font: 9pt Verdana;
-  height: 100%;
-  min-height: 100%;
+  color: #000000;
+  background: #ffffff;
+  margin: 0;
+  padding: 0;
+  font: 9pt Tahoma, Arial, sans-serif;
 }
 
-form { 
+form {
   margin: 0;
   padding: 0;
 }
 
 input, select, textarea, td {
-  font: 9pt Verdana;    
+  font: 9pt Tahoma, Arial, sans-serif;
 }
 
 a:link, a:visited {
-  font-weight: bold;
-  color: #5d5d5e;
+  color: #0077a8;
 }
 
 a:hover, a:active {
-  color: #99977e;
+  color: #009dd9;
 }
 
-#background {
-  background: transparent url(../images/background.png) repeat-y top left;
-  margin-left: auto;
-  margin-right: auto;
-  width: 900px;
-  min-height: 100%;
-  background-color: #efefe6;
-}
-
-#content {
-  padding: 40px;
+/* Logo and tabs */
+#tab-container {
   padding-top: 10px;
 }
 
+#site-logo {
+  padding: 0 15px 8px;
+}
+
+#site-logo img {
+  display: block;
+  width: 169px;
+  height: 90px;
+  border: 0;
+}
+
+#tabs {
+  padding: 0 15px;
+  border-bottom: 1px solid #c9d3da;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font: bold 12px Tahoma, Arial, sans-serif;
+}
+
+#tabs a {
+  display: block;
+  padding: 9px 14px;
+  background: #0077a8;
+  color: #ffffff;
+  border-radius: 6px 6px 0 0;
+  text-decoration: none;
+}
+
+#tabs a:hover {
+  background: #00648f;
+}
+
+#tabs a.on {
+  background: #f0f0f0;
+  color: #000000;
+  border: 1px solid #c9d3da;
+  border-bottom-color: #f0f0f0;
+  margin-bottom: -1px;
+}
+
+/* Search bar */
+#search-bar {
+  text-align: center;
+  padding: 8px 0;
+  background: #f0f0f0;
+  border-bottom: 1px solid #b5b5b5;
+  box-shadow: 0 2px 3px #e2e2e2;
+}
+
+.button {
+  background: #0077a8;
+  color: #ffffff;
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #00648f;
+}
+
+#content {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 14px 20px 30px;
+}
+
+#breadcrumbs {
+  color: #666666;
+  margin-bottom: 12px;
+}
+
+#category-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+#category-menu a {
+  padding: 4px 10px;
+  border: 1px solid #c9d3da;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+#category-menu a:hover {
+  background: #f0f0f0;
+}
+
+#category-menu a.on {
+  background: #0077a8;
+  border-color: #0077a8;
+  color: #ffffff;
+}
+
+#page-info {
+  text-align: center;
+  margin-top: 20px;
+  line-height: 1.8;
+  color: #666666;
+}
+
+#footer {
+  background: #f0f0f0;
+  border-top: 1px solid #b5b5b5;
+  padding: 10px;
+  font-size: 8pt;
+  color: #666666;
+}
+
+#footer a {
+  text-decoration: none;
+}
+
+/* Tables */
 .table-border {
-  background: #d9d9c2;
-  color: #555A5F;
+  background: #d5dbdf;
+  color: #333333;
 }
 
 .table-header {
-  background: #ffeb7a url(../images/header-bg.png) repeat-x top left; 
-  color: #8e4c08; 
-  height: 33px; 
+  background: linear-gradient(#efefef, #d6d6d6);
+  color: #000000;
+  height: 30px;
   font-weight: bold;
   text-align: center;
+  border: 1px solid #b5b5b5;
+  border-radius: 6px 6px 0 0;
+  box-sizing: border-box;
 }
 
 .table-header td {
   font-weight: bold;
 }
 
-
-.table-header-l {
-  background: #ffeb7a url(../images/header-bg-l.png) no-repeat top left; 
+.table-header-l, .table-header-r {
   width: 2px;
 }
 
-.table-header-r {
-  background: #ffeb7a url(../images/header-bg-r.png) no-repeat top right; 
-  width: 2px;
+table.rows td, .row-color-a {
+  background: #ffffff;
+  color: #333333;
 }
 
-table.rows td {
-  background: #eeeee0;
-  color: #626262;
-  border-left: 1px solid #f5f5e7;
-  border-top: 1px solid #f5f5e7;
-}
-
-.row-color-a {
-  background: #eeeee0;
-  color: #626262;
-  border-left: 1px solid #f5f5e7;
-  border-top: 1px solid #f5f5e7;
-}
-  
 .row-color-b {
-  background: #eaeadb;
-  color: #4d4d4d;
-  border-left: 1px solid #f5f5e7;
-  border-top: 1px solid #f5f5e7;
+  background: #f4f7f9;
+  color: #333333;
 }
 
 .small {

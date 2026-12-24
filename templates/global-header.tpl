@@ -4,7 +4,7 @@
   <meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
   <script type="text/javascript" src="{$config.install_url}/includes/jquery.js"></script>
   <script type="text/javascript" src="{$config.install_url}/includes/interface.js"></script>
-  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css" />
+  <link rel="stylesheet" type="text/css" href="{$config.install_url}/templates/style.css?v=2" />
   {* head_items is application-controlled HTML injection point - do not escape *}
   {$head_items}
   <title>Toplist - {$page_title|htmlspecialchars}</title>
@@ -20,19 +20,13 @@
   </script>
   {* Adults-only warning and RTA label: suite-ui/README.md in the NetPanel repo *}
   <meta name="rating" content="RTA-5042-1996-1400-1577-RTA" />
-  <script type="text/javascript" src="{$config.install_url}/includes/age-gate.js"></script>
+  <script type="text/javascript" charset="utf-8" src="{$config.install_url}/includes/age-gate.js"></script>
 </head>
 <body>
 
-<div id="background">
-<div id="content">
+{include filename="global-tabs.tpl"}
 
-<table id="logo" width="100%">
-<tr>
-<td>
-<img src="{$config.install_url}/images/logo.png" border="0" width="191" height="70" alt="Topsites" />
-</td>
-<td valign="bottom">
+<div id="search-bar">
 <form action="{$config.install_url}/search.php" method="post" id="search_form" onsubmit="searchSubmit()">
 <input type="text" name="s" size="30" value="{$search_term|htmlspecialchars}" onchange="new_search = true;" />
 {if !is_array($categories)}
@@ -48,14 +42,12 @@
 {/if}
 <input type="hidden" name="p" id="p" value="{$page|htmlspecialchars}" />
 <input type="hidden" name="pp" value="{$per_page|htmlspecialchars}" />
-<input type="image" src="{$config.install_url}/images/search-button.png" style="position: relative; top: 7px; margin: 0; padding: 0;" />
+<input type="submit" value="Search" class="button" />
 </form>
-</td>
-<td valign="bottom" align="center">
-<a href="{$config.install_url}/accounts.php"><img src="{$config.install_url}/images/add-button.png" border="0" alt="Add Your Site" style="display: block; margin-bottom: 8px;" /></a>
-<a href="{$config.install_url}/accounts.php?r=login"><img src="{$config.install_url}/images/login-button.png" border="0" alt="Login" /></a>
-</td>
-</tr>
-</table>
+</div>
+
+<div id="content">
+
+<div id="breadcrumbs"><a href="/">Home</a> &rsaquo; <a href="{$config.install_url}/">Toplist</a>{if $page_title} &rsaquo; {$page_title|htmlspecialchars}{/if}</div>
 
 <br />
