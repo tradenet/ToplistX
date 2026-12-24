@@ -55,6 +55,7 @@ The public pages look like the main site (LinkX): its colours, logo and tabs, wi
 - The tabs to the other sections (`/new`, `/tgp/`, `/blog/` and so on) start at the top of the domain. They work when ToplistX is in a folder of the main site, such as `homoonline.com/toplist/`, and not when it has a host name of its own, as on the test server.
 - `search.php` does not load `includes/common.php`. Do not use `{date}`, `tdate` or other things from that file in the `global-*.tpl` templates: the search page stops with an error 500. The footer's year shows a way that works.
 - **Ad spots:** General Settings has three boxes for ad HTML (for example a Revive Adserver tag), printed as entered: **Header** under the breadcrumbs and **Footer** above the footer, both on every public page, and **Middle** between ranks 5 and 6 of the ranking pages. An empty box shows nothing. The ranking pages show a change after the next rebuild: hourly, or Ranking Pages › Rebuild Pages. A ranking page with its own template needs the `header_ad`, `middle_ad` and `footer_ad` lines from `default-ranking.tpl`.
+- **Rotating ads: let Revive do it.** Put one zone's tag in each box and link several banners of the same size to its Revive zone. Revive picks one on every page view, with weights, dates and statistics per banner, and nothing has to be changed or rebuilt here. A box holds one ad, so ToplistX itself has nothing to rotate.
 - The number of sites is shown only when there is at least one.
 
 ## Upgrading: Security Phase 1
