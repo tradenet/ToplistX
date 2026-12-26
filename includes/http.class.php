@@ -361,7 +361,8 @@ class Http
         
         $working = trim($header);
         
-        if( preg_match('~HTTP/\d\.\d ((\d+).*)~', $working, $matches) )
+        // "HTTP/1.1 404 Not Found", or "HTTP/2 404" from most https sites
+        if( preg_match('~^HTTP/\d(?:\.\d)? ((\d+).*)~', $working, $matches) )
         {
             $this->response_headers['full_status'] = $matches[0];
             $this->response_headers['status'] = $matches[1];
